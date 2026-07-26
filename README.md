@@ -1,4 +1,4 @@
-# consultame-lib
+# consultame-sdk
 
 Librería en **TypeScript** para generar los mensajes XML (SOAP) e insumos criptográficos
 que se necesitan para interactuar con **SIFEN** (Sistema Integrado de Facturación Electrónica
@@ -34,27 +34,27 @@ Con esa salida, la aplicación consumidora firma y envía los mensajes por su cu
 ## Instalación
 
 ```bash
-pnpm add consultame-lib
+pnpm add consultame-sdk
 # o
-npm install consultame-lib
+npm install consultame-sdk
 ```
 
 Dependencias en tiempo de ejecución:
 
-| Paquete                                                        | Para qué se usa                                        |
-| -------------------------------------------------------------- | ------------------------------------------------------ |
-| [`node-forge`](https://www.npmjs.com/package/node-forge)         | Leer los certificados `.p12`/`.pfx` y exportarlos a PEM. |
-| [`xml2js`](https://www.npmjs.com/package/xml2js)                 | Parsear y reconstruir el XML del documento al generar el QR. |
-| [`crypto-js`](https://www.npmjs.com/package/crypto-js)           | Calcular el hash SHA-256 (`cHashQR`) del código QR.     |
+| Paquete                                                  | Para qué se usa                                              |
+| -------------------------------------------------------- | ------------------------------------------------------------ |
+| [`node-forge`](https://www.npmjs.com/package/node-forge) | Leer los certificados `.p12`/`.pfx` y exportarlos a PEM.     |
+| [`xml2js`](https://www.npmjs.com/package/xml2js)         | Parsear y reconstruir el XML del documento al generar el QR. |
+| [`crypto-js`](https://www.npmjs.com/package/crypto-js)   | Calcular el hash SHA-256 (`cHashQR`) del código QR.          |
 
 La librería se publica en formato dual **CommonJS + ESM** con tipos incluidos:
 
 ```ts
 // ESM
-import { SifenService } from "consultame-lib";
+import { SifenService } from "consultame-sdk";
 
 // CommonJS
-const { SifenService } = require("consultame-lib");
+const { SifenService } = require("consultame-sdk");
 ```
 
 ---
@@ -65,7 +65,7 @@ Todo el punto de entrada público es la clase **`SifenService`**. Se instancia s
 argumentos y ya arma internamente sus casos de uso y dependencias.
 
 ```ts
-import { SifenService } from "consultame-lib";
+import { SifenService } from "consultame-skd";
 
 const sifen = new SifenService();
 
@@ -93,15 +93,15 @@ const firma = sifen.obtainDigitalSign({
   contraseña: "mi-clave-secreta",
 });
 
-console.log(firma.certificado);   // PEM del certificado
-console.log(firma.llavePrivada);  // PEM de la llave privada
+console.log(firma.certificado); // PEM del certificado
+console.log(firma.llavePrivada); // PEM de la llave privada
 
 // 5) Generar el QR e incrustarlo en un documento electrónico ya firmado (asíncrono)
 const xmlConQr = await sifen.generateQr({
-  xml: xmlFirmado,          // XML del rDE ya firmado digitalmente
+  xml: xmlFirmado, // XML del rDE ya firmado digitalmente
   csc: "ABCD0000000000000000000000000000",
   idCsc: "0001",
-  ambiente: "test",         // "test" | "produccion"
+  ambiente: "test", // "test" | "produccion"
 });
 ```
 
@@ -116,10 +116,10 @@ Todos los métodos viven en la clase `SifenService`. Son **síncronos**, salvo
 
 Genera el sobre SOAP `rEnviConsRUC` para consultar los datos de un contribuyente por RUC.
 
-| Parámetro | Tipo     | Descripción                                  |
-| --------- | -------- | -------------------------------------------- |
-| `id`      | `number` | Identificador de la petición (`dId`).        |
-| `ruc`     | `string` | RUC del contribuyente a consultar.           |
+| Parámetro | Tipo     | Descripción                           |
+| --------- | -------- | ------------------------------------- |
+| `id`      | `number` | Identificador de la petición (`dId`). |
+| `ruc`     | `string` | RUC del contribuyente a consultar.    |
 
 **Retorna:** `string` — XML SOAP normalizado (sin saltos de línea ni tabulaciones).
 
@@ -151,10 +151,10 @@ const xml = sifen.consultRuc({ id: 1, ruc: "80012345-6" });
 Genera el sobre SOAP `rEnviConsDeRequest` para consultar un documento electrónico
 (factura, nota, etc.) mediante su **CDC** (Código de Control).
 
-| Parámetro | Tipo     | Descripción                              |
-| --------- | -------- | ---------------------------------------- |
-| `id`      | `number` | Identificador de la petición (`dId`).    |
-| `cdc`     | `string` | CDC de 44 dígitos del documento.         |
+| Parámetro | Tipo     | Descripción                           |
+| --------- | -------- | ------------------------------------- |
+| `id`      | `number` | Identificador de la petición (`dId`). |
+| `cdc`     | `string` | CDC de 44 dígitos del documento.      |
 
 **Retorna:** `string` — XML SOAP normalizado.
 
@@ -190,10 +190,10 @@ const xml = sifen.consultDocument({
 Genera el sobre SOAP `rEnviConsLoteDe` para consultar el estado de un **lote**
 previamente enviado a SIFEN.
 
-| Parámetro    | Tipo     | Descripción                                        |
-| ------------ | -------- | -------------------------------------------------- |
-| `id`         | `number` | Identificador de la petición (`dId`).              |
-| `codigoLote` | `string` | Número de protocolo del lote (`dProtConsLote`).    |
+| Parámetro    | Tipo     | Descripción                                     |
+| ------------ | -------- | ----------------------------------------------- |
+| `id`         | `number` | Identificador de la petición (`dId`).           |
+| `codigoLote` | `string` | Número de protocolo del lote (`dProtConsLote`). |
 
 **Retorna:** `string` — XML SOAP normalizado.
 
@@ -226,16 +226,16 @@ const xml = sifen.consultBatch({ id: 3, codigoLote: "1234567890" });
 Lee un archivo de firma digital `.p12`/`.pfx`, valida que contenga llave privada y
 certificado, y los devuelve en formato **PEM**.
 
-| Parámetro    | Tipo     | Descripción                                   |
-| ------------ | -------- | --------------------------------------------- |
-| `camino`     | `string` | Ruta al archivo `.p12`/`.pfx`.                |
-| `contraseña` | `string` | Contraseña que protege la firma digital.      |
+| Parámetro    | Tipo     | Descripción                              |
+| ------------ | -------- | ---------------------------------------- |
+| `camino`     | `string` | Ruta al archivo `.p12`/`.pfx`.           |
+| `contraseña` | `string` | Contraseña que protege la firma digital. |
 
 **Retorna:** `ResponseDigitalSign`
 
 ```ts
 interface ResponseDigitalSign {
-  certificado: string;  // certificado en formato PEM
+  certificado: string; // certificado en formato PEM
   llavePrivada: string; // llave privada en formato PEM
 }
 ```
@@ -267,12 +267,12 @@ incrustado**.
 
 > ⚠️ Este es el único método **asíncrono** de la librería: devuelve `Promise<string>`.
 
-| Parámetro  | Tipo     | Descripción                                                              |
-| ---------- | -------- | ------------------------------------------------------------------------ |
-| `xml`      | `string` | XML del `rDE` **firmado** (debe contener el nodo `Signature`).           |
-| `csc`      | `string` | Código de Seguridad del Contribuyente (secreto, entregado por la SET).   |
-| `idCsc`    | `string` | Identificador del CSC (ej. `"0001"`).                                    |
-| `ambiente` | `string` | `"test"` o `"produccion"`. Define el dominio base del enlace del QR.     |
+| Parámetro  | Tipo     | Descripción                                                            |
+| ---------- | -------- | ---------------------------------------------------------------------- |
+| `xml`      | `string` | XML del `rDE` **firmado** (debe contener el nodo `Signature`).         |
+| `csc`      | `string` | Código de Seguridad del Contribuyente (secreto, entregado por la SET). |
+| `idCsc`    | `string` | Identificador del CSC (ej. `"0001"`).                                  |
+| `ambiente` | `string` | `"test"` o `"produccion"`. Define el dominio base del enlace del QR.   |
 
 **Retorna:** `Promise<string>` — el XML reconstruido con el nodo `dCarQR`.
 
@@ -293,18 +293,18 @@ const xmlConQr = await sifen.generateQr({
    - `produccion` → `https://ekuatia.set.gov.py/consultas`
 3. Se le concatena `/qr?` y los parámetros extraídos del documento, **en este orden**:
 
-   | Parámetro     | Origen en el XML                                         | Notas                                        |
-   | ------------- | -------------------------------------------------------- | -------------------------------------------- |
-   | `nVersion`    | `rDE > dVerFor`                                          | Versión del formato.                         |
-   | `Id`          | `rDE > DE[@Id]`                                          | El CDC del documento.                        |
-   | `dFeEmiDE`    | `rDE > DE > gDatGralOpe > dFeEmiDE`                      | Convertido a **hexadecimal**.                |
-   | `dRucRec` *o* `dNumIDRec` | `... > gDatRec`                              | `dRucRec` si `iNatRec == 1`, si no `dNumIDRec`. |
-   | `dTotGralOpe` | `rDE > DE > gTotSub > dTotGralOpe`                        | `0` si no existe.                            |
-   | `dTotIVA`     | `rDE > DE > gTotSub > dTotIVA`                            | `0` si no existe.                            |
-   | `cItems`      | Cantidad de `gDtipDE > gCamItem`                          | `0` si no hay ítems.                         |
-   | `DigestValue` | `rDE > Signature > SignedInfo > Reference > DigestValue`  | Convertido a **hexadecimal**.                |
-   | `IdCSC`       | Parámetro `idCsc`                                         | Último antes del hash.                       |
-   | `cHashQR`     | `SHA256(cadena_de_parámetros + csc)`                      | Se agrega al final.                          |
+   | Parámetro                 | Origen en el XML                                         | Notas                                           |
+   | ------------------------- | -------------------------------------------------------- | ----------------------------------------------- |
+   | `nVersion`                | `rDE > dVerFor`                                          | Versión del formato.                            |
+   | `Id`                      | `rDE > DE[@Id]`                                          | El CDC del documento.                           |
+   | `dFeEmiDE`                | `rDE > DE > gDatGralOpe > dFeEmiDE`                      | Convertido a **hexadecimal**.                   |
+   | `dRucRec` _o_ `dNumIDRec` | `... > gDatRec`                                          | `dRucRec` si `iNatRec == 1`, si no `dNumIDRec`. |
+   | `dTotGralOpe`             | `rDE > DE > gTotSub > dTotGralOpe`                       | `0` si no existe.                               |
+   | `dTotIVA`                 | `rDE > DE > gTotSub > dTotIVA`                           | `0` si no existe.                               |
+   | `cItems`                  | Cantidad de `gDtipDE > gCamItem`                         | `0` si no hay ítems.                            |
+   | `DigestValue`             | `rDE > Signature > SignedInfo > Reference > DigestValue` | Convertido a **hexadecimal**.                   |
+   | `IdCSC`                   | Parámetro `idCsc`                                        | Último antes del hash.                          |
+   | `cHashQR`                 | `SHA256(cadena_de_parámetros + csc)`                     | Se agrega al final.                             |
 
 4. El enlace resultante se escribe en `rDE > gCamFuFD > dCarQR` y se reconstruye el XML.
 
@@ -380,15 +380,15 @@ interface ConsultBatchDto extends GenerateIdDto {
 }
 
 interface DigitalSignDto {
-  camino: string;      // ruta al .p12
-  contraseña: string;  // clave del .p12
+  camino: string; // ruta al .p12
+  contraseña: string; // clave del .p12
 }
 
 interface GenerationQrDto {
-  xml: string;       // XML del rDE ya firmado
-  csc: string;       // Código de Seguridad del Contribuyente
-  idCsc: string;     // Identificador del CSC
-  ambiente: string;  // "test" | "produccion"
+  xml: string; // XML del rDE ya firmado
+  csc: string; // Código de Seguridad del Contribuyente
+  idCsc: string; // Identificador del CSC
+  ambiente: string; // "test" | "produccion"
 }
 ```
 
@@ -433,15 +433,15 @@ interface InvalidationInvoiceDto extends GenerateIdDto {
 Viven en [`src/shared/functions/functions.utils.ts`](src/shared/functions/functions.utils.ts).
 No forman parte de la API pública, pero es útil conocerlas:
 
-| Función                       | Qué hace                                                                                     |
-| ----------------------------- | -------------------------------------------------------------------------------------------- |
-| `generateConsultRucXml`       | Arma el string XML de consulta de RUC.                                                        |
-| `generateConsultDocumentXml`  | Arma el string XML de consulta de documento por CDC.                                          |
-| `generateConsultBatchXml`     | Arma el string XML de consulta de lote.                                                       |
-| `normalizeXML`                | Colapsa el XML a una sola línea: elimina saltos, tabulaciones y espacios entre etiquetas.     |
-| `readDigitalSign`             | Lee el `.p12` con `node-forge` y extrae certificado + llave privada en PEM.                   |
-| `generateQr`                  | Arma el enlace del QR (params + hash SHA-256) y lo incrusta en `gCamFuFD > dCarQR`. *(async)* |
-| `calculateDigitVerification`  | Calcula el dígito verificador (DV) de una cédula/RUC según el algoritmo módulo 11.            |
+| Función                      | Qué hace                                                                                      |
+| ---------------------------- | --------------------------------------------------------------------------------------------- |
+| `generateConsultRucXml`      | Arma el string XML de consulta de RUC.                                                        |
+| `generateConsultDocumentXml` | Arma el string XML de consulta de documento por CDC.                                          |
+| `generateConsultBatchXml`    | Arma el string XML de consulta de lote.                                                       |
+| `normalizeXML`               | Colapsa el XML a una sola línea: elimina saltos, tabulaciones y espacios entre etiquetas.     |
+| `readDigitalSign`            | Lee el `.p12` con `node-forge` y extrae certificado + llave privada en PEM.                   |
+| `generateQr`                 | Arma el enlace del QR (params + hash SHA-256) y lo incrusta en `gCamFuFD > dCarQR`. _(async)_ |
+| `calculateDigitVerification` | Calcula el dígito verificador (DV) de una cédula/RUC según el algoritmo módulo 11.            |
 
 ---
 
@@ -482,7 +482,7 @@ principios de **Clean Architecture**, organizada por el módulo de negocio `sife
 
 **Por qué esta separación:**
 
-- **`domain`** no depende de nada externo: define *qué* se hace (casos de uso) y el
+- **`domain`** no depende de nada externo: define _qué_ se hace (casos de uso) y el
   contrato `SifenRepository`. Es el núcleo estable.
 - **`infrastructure`** contiene los detalles concretos (armado de XML, `node-forge`, `fs`).
   Se puede reemplazar sin tocar el dominio.
@@ -497,7 +497,7 @@ modo que el dominio depende de la **abstracción**, no de la implementación.
 ## Estructura de carpetas
 
 ```
-consultame-lib/
+consultame-sdk/
 ├── src/
 │   ├── index.ts                          # Punto de entrada público → exporta SifenService
 │   │
@@ -550,14 +550,14 @@ consultame-lib/
 
 ## Scripts de desarrollo
 
-| Script              | Comando                 | Descripción                                              |
-| ------------------- | ----------------------- | -------------------------------------------------------- |
-| `pnpm build`        | `tsup && build:types`   | Compila a `dist/` (CJS + ESM) y genera los `.d.ts`.      |
-| `pnpm build:types`  | `tsc --emitDeclarationOnly` | Solo emite las declaraciones de tipos.              |
-| `pnpm dev`          | `tsup --watch`          | Build en modo watch.                                     |
-| `pnpm typecheck`    | `tsc --noEmit`          | Verifica tipos sin emitir archivos.                      |
-| `pnpm play`         | `tsx src/index.ts`      | Ejecuta `src/index.ts` para pruebas manuales.            |
-| `pnpm play:watch`   | `tsx watch src/index.ts`| Igual que `play` pero en modo watch.                     |
+| Script             | Comando                     | Descripción                                         |
+| ------------------ | --------------------------- | --------------------------------------------------- |
+| `pnpm build`       | `tsup && build:types`       | Compila a `dist/` (CJS + ESM) y genera los `.d.ts`. |
+| `pnpm build:types` | `tsc --emitDeclarationOnly` | Solo emite las declaraciones de tipos.              |
+| `pnpm dev`         | `tsup --watch`              | Build en modo watch.                                |
+| `pnpm typecheck`   | `tsc --noEmit`              | Verifica tipos sin emitir archivos.                 |
+| `pnpm play`        | `tsx src/index.ts`          | Ejecuta `src/index.ts` para pruebas manuales.       |
+| `pnpm play:watch`  | `tsx watch src/index.ts`    | Igual que `play` pero en modo watch.                |
 
 ---
 
