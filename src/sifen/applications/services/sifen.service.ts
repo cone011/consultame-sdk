@@ -1,0 +1,69 @@
+import { SifenRepository } from "../../domain/repository/sifen.repository";
+import {
+  ConsultBatchUseCase,
+  ConsultDocumentUseCase,
+  ConsultRucUseCase,
+  GenerateQrUseCase,
+  ObtainDigitalSignUseCase,
+} from "../../domain/useCases";
+import { SifenPersistence } from "../../infrastructure/persistence/sifen.persistence";
+import {
+  ConsultBatchDto,
+  ConsultDocumentDto,
+  ConsultRucDto,
+  DigitalSignDto,
+  GenerationQrDto,
+} from "../dtos";
+
+export class SifenService {
+  private readonly consultRucUseCase: ConsultRucUseCase;
+  private readonly consultBatchUseCase: ConsultBatchUseCase;
+  private readonly consultDocumentUseCase: ConsultDocumentUseCase;
+  private readonly obtainDigitalSignUseCase: ObtainDigitalSignUseCase;
+  private readonly generateQrUseCase: GenerateQrUseCase;
+  private readonly sifenRepository: SifenRepository;
+
+  constructor() {
+    this.sifenRepository = new SifenPersistence();
+    this.consultRucUseCase = new ConsultRucUseCase(this.sifenRepository);
+    this.consultBatchUseCase = new ConsultBatchUseCase(this.sifenRepository);
+    this.consultDocumentUseCase = new ConsultDocumentUseCase(
+      this.sifenRepository,
+    );
+    this.obtainDigitalSignUseCase = new ObtainDigitalSignUseCase(
+      this.sifenRepository,
+    );
+    this.generateQrUseCase = new GenerateQrUseCase(this.sifenRepository);
+  }
+
+  consultRuc(consultRucDto: ConsultRucDto) {
+    const ruc = this.consultRucUseCase.execute(consultRucDto);
+    return ruc;
+  }
+
+  consultBatch(consultBatchDto: ConsultBatchDto) {
+    const batch = this.consultBatchUseCase.execute(consultBatchDto);
+    return batch;
+  }
+
+  consultDocument(consultDocumentDto: ConsultDocumentDto) {
+    const invoice = this.consultDocumentUseCase.execute(consultDocumentDto);
+    return invoice;
+  }
+
+  obtainDigitalSign(digitalSignDto: DigitalSignDto) {
+    const digitalSign = this.obtainDigitalSignUseCase.execute(digitalSignDto);
+    return digitalSign;
+  }
+
+  async generateQr(generationQrDto: GenerationQrDto): Promise<string> {
+    try {
+      const generationQr =
+        await this.generateQrUseCase.execute(generationQrDto);
+
+      return generationQr;
+    } catch (error) {
+      throw error;
+    }
+  }
+}

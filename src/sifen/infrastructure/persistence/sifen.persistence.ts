@@ -1,0 +1,80 @@
+import { ResponseDigitalSign } from "../../../shared/dto/responseDigitalSign.dto";
+import {
+  generateConsultBatchXml,
+  generateConsultDocumentXml,
+  generateConsultRucXml,
+  readDigitalSign,
+  normalizeXML,
+  generateQr,
+} from "../../../shared/functions/functions.utils";
+import {
+  ConsultRucDto,
+  ConsultBatchDto,
+  ConsultDocumentDto,
+  DigitalSignDto,
+  GenerationQrDto,
+} from "../../applications/dtos";
+import { CancelInvoiceDto } from "../../applications/dtos/cancelDocument.dto";
+import { InvalidationInvoiceDto } from "../../applications/dtos/invalidationInvoice.dto";
+import { SifenRepository } from "../../domain/repository/sifen.repository";
+
+export class SifenPersistence implements SifenRepository {
+  consultRuc(consultRucDto: ConsultRucDto): string {
+    const rucXml = generateConsultRucXml(consultRucDto);
+
+    const xmlFormated = normalizeXML(rucXml);
+
+    return xmlFormated;
+  }
+
+  consultBatch(consultBatchDto: ConsultBatchDto): string {
+    const batchXml = generateConsultBatchXml(consultBatchDto);
+
+    const xmlFormated = normalizeXML(batchXml);
+
+    return xmlFormated;
+  }
+
+  consultDocument(ConsultDocumentDto: ConsultDocumentDto): string {
+    const documentXml = generateConsultDocumentXml(ConsultDocumentDto);
+
+    const xmlFormated = normalizeXML(documentXml);
+
+    return xmlFormated;
+  }
+
+  cancelationInvoice(cancelInvoiceDto: CancelInvoiceDto): string {
+    throw new Error("Method not implemented.");
+  }
+
+  invalidationInvoice(invalidationInvoiceDto: InvalidationInvoiceDto): string {
+    try {
+      throw new Error("Method not implemented.");
+    } catch (error) {
+      console.log(error);
+      throw error;
+    }
+  }
+
+  obtainDigitalSign(digitalSignDto: DigitalSignDto): ResponseDigitalSign {
+    try {
+      const digitalSign = readDigitalSign(digitalSignDto);
+
+      return digitalSign;
+    } catch (error) {
+      console.log(error);
+      throw error;
+    }
+  }
+
+  async generateQr(generationQrDto: GenerationQrDto): Promise<string> {
+    try {
+      const digitalSign = await generateQr(generationQrDto);
+
+      return digitalSign;
+    } catch (error) {
+      console.log(error);
+      throw error;
+    }
+  }
+}
