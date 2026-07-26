@@ -36,7 +36,7 @@
     "paraguay",
     "sifen"
   ],
-  "author": "Consultame <contacto@consultame.com.py>",
+  "author": "Consultame",
   "license": "ISC",
   "repository": {
     "type": "git",
@@ -47,7 +47,7 @@
     "url": "https://github.com/consultamepyeas/consultame-sdk/issues"
   },
   "engines": {
-    "node": ">=18"
+    "node": ">=22"
   },
   "publishConfig": {
     "access": "public"
