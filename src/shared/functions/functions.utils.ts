@@ -6,7 +6,7 @@ import {
   GenerationQrDto,
 } from "../../sifen/applications/dtos";
 import { readFileSync } from "fs";
-import * as forge from "node-forge";
+import forge from "node-forge";
 import { ResponseDigitalSign } from "../dto/responseDigitalSign.dto";
 import * as xml2js from "xml2js";
 import { LINK_SIFEN, SIFEN_ENVIRONMENT } from "../utils/dictionary.utils";
