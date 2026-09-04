@@ -1,8 +1,10 @@
+import { GenerateDocumentoElectronicoDto } from "../../../shared/clases/documento.dto";
 import { SifenRepository } from "../../domain/repository/sifen.repository";
 import {
   ConsultBatchUseCase,
   ConsultDocumentUseCase,
   ConsultRucUseCase,
+  GenerateDocumentUseCase,
   GenerateQrUseCase,
   ObtainDigitalSignUseCase,
 } from "../../domain/useCases";
@@ -21,6 +23,7 @@ export class SifenService {
   private readonly consultDocumentUseCase: ConsultDocumentUseCase;
   private readonly obtainDigitalSignUseCase: ObtainDigitalSignUseCase;
   private readonly generateQrUseCase: GenerateQrUseCase;
+  private readonly generateDocumentUseCase: GenerateDocumentUseCase;
   private readonly sifenRepository: SifenRepository;
 
   constructor() {
@@ -31,6 +34,9 @@ export class SifenService {
       this.sifenRepository,
     );
     this.obtainDigitalSignUseCase = new ObtainDigitalSignUseCase(
+      this.sifenRepository,
+    );
+    this.generateDocumentUseCase = new GenerateDocumentUseCase(
       this.sifenRepository,
     );
     this.generateQrUseCase = new GenerateQrUseCase(this.sifenRepository);
@@ -65,5 +71,14 @@ export class SifenService {
     } catch (error) {
       throw error;
     }
+  }
+
+  generateDocument(
+    generateDocumentoElectronicoDto: GenerateDocumentoElectronicoDto,
+  ) {
+    const xml = this.generateDocumentUseCase.execute(
+      generateDocumentoElectronicoDto,
+    );
+    return xml;
   }
 }

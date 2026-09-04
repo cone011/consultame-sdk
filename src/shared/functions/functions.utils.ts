@@ -268,3 +268,97 @@ export const generateQr = async (
     throw error;
   }
 };
+
+export const calcularDigitoVerificador = (
+  value: string,
+  baseMax: number = 11,
+): string => {
+  let v_total = 0;
+  let v_resto = 0;
+  let k = 0;
+  let v_numero_aux = 0;
+  let v_numero_al = "";
+  let v_caracter = "";
+  let v_digit = 0;
+
+  // Cambia la ultima letra por ascii en caso que la cedula termine en letra
+  for (let i = 0; i < value.length; i++) {
+    v_caracter = value.toUpperCase().substring(i, i + 1);
+    if (!(v_caracter.charCodeAt(0) >= 48 && v_caracter.charCodeAt(0) <= 57)) {
+      v_numero_al = v_numero_al + v_caracter.charCodeAt(0);
+    } else {
+      v_numero_al = v_numero_al + v_caracter;
+    }
+  }
+
+  // Calcula el DV
+  k = 2;
+  v_total = 0;
+  //FOR i IN REVERSE 1 .. LENGTH(v_numero_al) LOOP
+  for (let i = v_numero_al.length; i > 0; i--) {
+    if (k > baseMax) {
+      k = 2;
+    }
+    v_numero_aux = parseInt(v_numero_al.substring(i - 1, i));
+    v_total = v_total + v_numero_aux * k;
+    k = k + 1;
+  }
+  v_resto = v_total % 11;
+  if (v_resto > 1) {
+    v_digit = 11 - v_resto;
+  } else {
+    v_digit = 0;
+  }
+  return v_digit.toString();
+};
+
+export const leftZero = (value: any, size: any): string => {
+  let s = value + "";
+  while (s.length < size) s = "0" + s;
+  return s;
+};
+
+/**
+ * Formatea una fecha como AAAAMMDD, formato requerido para construir el CDC (Código de Control)
+ * del Documento Electrónico.
+ *
+ * @param fecha fecha de emisión del documento
+ * @returns fecha formateada AAAAMMDD
+ */
+export const formatFecha = (fecha: Date): string => {
+  const year = fecha.getFullYear();
+  const month = leftZero(fecha.getMonth() + 1, 2);
+  const day = leftZero(fecha.getDate(), 2);
+
+  return `${year}${month}${day}`;
+};
+
+/**
+ * Genera el código de seguridad del contribuyente (dCodSeg), un número aleatorio de 9 dígitos
+ * utilizado como parte del CDC del Documento Electrónico según el Manual Técnico de SIFEN.
+ *
+ * @returns código de seguridad de 9 dígitos
+ */
+export const generateCodigoSeguridad = (): string => {
+  let codigo = "";
+  for (let i = 0; i < 9; i++) {
+    codigo += Math.floor(Math.random() * 10).toString();
+  }
+  return codigo;
+};
+
+export const convertToFormatDateSET = (fecha: Date): string => {
+  const year = fecha.getFullYear();
+
+  const month = leftZero(fecha.getMonth() + 1, 2);
+
+  const day = leftZero(fecha.getDate(), 2);
+
+  const hours = leftZero(fecha.getHours(), 2);
+
+  const minutes = leftZero(fecha.getMinutes(), 2);
+
+  const seconds = leftZero(fecha.getSeconds(), 2);
+
+  return `${year}-${month}-${day}T${hours}:${minutes}:${seconds}`;
+};

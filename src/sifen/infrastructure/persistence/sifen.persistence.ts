@@ -1,3 +1,5 @@
+import { Documento } from "../../../shared/clases/documento";
+import { GenerateDocumentoElectronicoDto } from "../../../shared/clases/documento.dto";
 import { ResponseDigitalSign } from "../../../shared/dto/responseDigitalSign.dto";
 import {
   generateConsultBatchXml,
@@ -72,6 +74,23 @@ export class SifenPersistence implements SifenRepository {
       const digitalSign = await generateQr(generationQrDto);
 
       return digitalSign;
+    } catch (error) {
+      console.log(error);
+      throw error;
+    }
+  }
+
+  generateDocument(
+    generateDocumentoElectronicoDto: GenerateDocumentoElectronicoDto,
+  ): string {
+    try {
+      const documento = new Documento();
+
+      const xmlFormated = documento.generateDocumentoElectronico(
+        generateDocumentoElectronicoDto,
+      );
+
+      return xmlFormated;
     } catch (error) {
       console.log(error);
       throw error;
