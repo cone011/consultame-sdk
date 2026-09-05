@@ -11,6 +11,7 @@ import { ResponseDigitalSign } from "../dto/responseDigitalSign.dto";
 import * as xml2js from "xml2js";
 import { LINK_SIFEN, SIFEN_ENVIRONMENT } from "../utils/dictionary.utils";
 import sha256 from "crypto-js/sha256";
+import { SignedXml } from "xml-crypto";
 
 export const calculateDigitVerification = (
   value: string,
@@ -131,16 +132,34 @@ export const readDigitalSign = (
     throw new Error("La firma digital no contiene una llave privada");
   }
 
-  const bolsaCertificado = bolsas.find(
+  const llave = bolsaLlave.key as forge.pki.rsa.PrivateKey;
+
+  const certificados = bolsas.filter(
     (bolsa) => bolsa.type === forge.pki.oids.certBag && bolsa.cert,
   );
-  if (!bolsaCertificado?.cert) {
+  if (certificados.length === 0) {
     throw new Error("La firma digital no contiene un certificado");
+  }
+
+  // Un .p12/.pfx puede traer más de un certificado (por ejemplo la cadena
+  // completa emisor + intermedia). Se debe usar el certificado cuyo par de
+  // llave pública corresponda a la llave privada firmante; de lo contrario
+  // SIFEN rechaza el documento con "Valor de la firma (SignatureValue)
+  // diferente del calculado por el PKI" porque el KeyInfo no coincide con
+  // quien realmente firmó.
+  const bolsaCertificado = certificados.find((bolsa) => {
+    const publicKey = bolsa.cert!.publicKey as forge.pki.rsa.PublicKey;
+    return publicKey.n.equals(llave.n);
+  });
+  if (!bolsaCertificado?.cert) {
+    throw new Error(
+      "Ningún certificado de la firma digital corresponde a la llave privada",
+    );
   }
 
   return {
     certificado: forge.pki.certificateToPem(bolsaCertificado.cert),
-    llavePrivada: forge.pki.privateKeyToPem(bolsaLlave.key),
+    llavePrivada: forge.pki.privateKeyToPem(llave),
   };
 };
 
@@ -256,15 +275,170 @@ export const generateQr = async (
 
     qr += "&cHashQR=" + valueHashed;
 
-    xmlObject["rDE"]["gCamFuFD"]["dCarQR"] = {
-      _: linkQr + qr,
-    };
-    const builder = new xml2js.Builder();
+    const dCarQR = (linkQr + qr)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;");
 
-    const xmlWithQR = builder.buildObject(xmlObject);
+    // No se reconstruye el XML completo (xml2js.Builder) para no re-serializar
+    // el bloque DE/Signature ya firmado: cualquier reserialización, aunque
+    // lógicamente equivalente, puede canonizar distinto en el validador de
+    // SIFEN y producir "Valor de la firma (SignatureValue) diferente del
+    // calculado por el PKI". Se inserta gCamFuFD como texto plano, dejando
+    // intactos los bytes que fueron firmados.
+    const cierreRDE = xml.lastIndexOf("</rDE>");
+    if (cierreRDE === -1) {
+      throw new Error("No se encontró el cierre de </rDE> en el XML firmado");
+    }
+
+    const xmlWithQR =
+      xml.slice(0, cierreRDE) +
+      `<gCamFuFD><dCarQR>${dCarQR}</dCarQR></gCamFuFD>` +
+      xml.slice(cierreRDE);
 
     return xmlWithQR;
   } catch (error) {
+    throw error;
+  }
+};
+
+export const calcularDigitoVerificador = (
+  value: string,
+  baseMax: number = 11,
+): string => {
+  let v_total = 0;
+  let v_resto = 0;
+  let k = 0;
+  let v_numero_aux = 0;
+  let v_numero_al = "";
+  let v_caracter = "";
+  let v_digit = 0;
+
+  // Cambia la ultima letra por ascii en caso que la cedula termine en letra
+  for (let i = 0; i < value.length; i++) {
+    v_caracter = value.toUpperCase().substring(i, i + 1);
+    if (!(v_caracter.charCodeAt(0) >= 48 && v_caracter.charCodeAt(0) <= 57)) {
+      v_numero_al = v_numero_al + v_caracter.charCodeAt(0);
+    } else {
+      v_numero_al = v_numero_al + v_caracter;
+    }
+  }
+
+  // Calcula el DV
+  k = 2;
+  v_total = 0;
+  //FOR i IN REVERSE 1 .. LENGTH(v_numero_al) LOOP
+  for (let i = v_numero_al.length; i > 0; i--) {
+    if (k > baseMax) {
+      k = 2;
+    }
+    v_numero_aux = parseInt(v_numero_al.substring(i - 1, i));
+    v_total = v_total + v_numero_aux * k;
+    k = k + 1;
+  }
+  v_resto = v_total % 11;
+  if (v_resto > 1) {
+    v_digit = 11 - v_resto;
+  } else {
+    v_digit = 0;
+  }
+  return v_digit.toString();
+};
+
+export const leftZero = (value: any, size: any): string => {
+  let s = value + "";
+  while (s.length < size) s = "0" + s;
+  return s;
+};
+
+/**
+ * Formatea una fecha como AAAAMMDD, formato requerido para construir el CDC (Código de Control)
+ * del Documento Electrónico.
+ *
+ * @param fecha fecha de emisión del documento
+ * @returns fecha formateada AAAAMMDD
+ */
+export const formatFecha = (fecha: Date): string => {
+  const year = fecha.getFullYear();
+  const month = leftZero(fecha.getMonth() + 1, 2);
+  const day = leftZero(fecha.getDate(), 2);
+
+  return `${year}${month}${day}`;
+};
+
+/**
+ * Genera el código de seguridad del contribuyente (dCodSeg), un número aleatorio de 9 dígitos
+ * utilizado como parte del CDC del Documento Electrónico según el Manual Técnico de SIFEN.
+ *
+ * @returns código de seguridad de 9 dígitos
+ */
+export const generateCodigoSeguridad = (): string => {
+  let codigo = "";
+  for (let i = 0; i < 9; i++) {
+    codigo += Math.floor(Math.random() * 10).toString();
+  }
+  return codigo;
+};
+
+export const convertToFormatDateSET = (fecha: Date): string => {
+  const year = fecha.getFullYear();
+
+  const month = leftZero(fecha.getMonth() + 1, 2);
+
+  const day = leftZero(fecha.getDate(), 2);
+
+  const hours = leftZero(fecha.getHours(), 2);
+
+  const minutes = leftZero(fecha.getMinutes(), 2);
+
+  const seconds = leftZero(fecha.getSeconds(), 2);
+
+  return `${year}-${month}-${day}T${hours}:${minutes}:${seconds}`;
+};
+
+export const signXml = async (
+  xml: string,
+  tag: string,
+  responseDigitalSign: ResponseDigitalSign,
+): Promise<string> => {
+  try {
+    const cleanCert = responseDigitalSign.certificado
+      .replace(/-----BEGIN CERTIFICATE-----/, "")
+      .replace(/-----END CERTIFICATE-----/, "")
+      .replace(/\r?\n/g, "")
+      .trim();
+
+    const signed = new SignedXml({
+      privateKey: responseDigitalSign.llavePrivada,
+      publicCert: responseDigitalSign.certificado,
+      getKeyInfoContent: () =>
+        `<X509Data><X509Certificate>${cleanCert}</X509Certificate></X509Data>`,
+    });
+
+    signed.addReference({
+      xpath: `//*[local-name()='${tag}']`,
+      digestAlgorithm: "http://www.w3.org/2001/04/xmlenc#sha256",
+      transforms: [
+        "http://www.w3.org/2000/09/xmldsig#enveloped-signature",
+        "http://www.w3.org/2001/10/xml-exc-c14n#",
+      ],
+    });
+
+    signed.signatureAlgorithm =
+      "http://www.w3.org/2001/04/xmldsig-more#rsa-sha256";
+    signed.canonicalizationAlgorithm =
+      "http://www.w3.org/2001/10/xml-exc-c14n#";
+
+    signed.computeSignature(xml, {
+      location: {
+        reference: `//*[local-name()='${tag}']`,
+        action: "after",
+      },
+    });
+
+    return signed.getSignedXml();
+  } catch (error) {
+    console.log(error);
     throw error;
   }
 };

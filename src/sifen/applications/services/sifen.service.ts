@@ -1,10 +1,14 @@
+import { GenerateDocumentoElectronicoDto } from "../../../shared/clases/documento.dto";
+import { ResponseDigitalSign } from "../../../shared/dto/responseDigitalSign.dto";
 import { SifenRepository } from "../../domain/repository/sifen.repository";
 import {
   ConsultBatchUseCase,
   ConsultDocumentUseCase,
   ConsultRucUseCase,
+  GenerateDocumentUseCase,
   GenerateQrUseCase,
   ObtainDigitalSignUseCase,
+  SignedXmlUseCase,
 } from "../../domain/useCases";
 import { SifenPersistence } from "../../infrastructure/persistence/sifen.persistence";
 import {
@@ -21,6 +25,8 @@ export class SifenService {
   private readonly consultDocumentUseCase: ConsultDocumentUseCase;
   private readonly obtainDigitalSignUseCase: ObtainDigitalSignUseCase;
   private readonly generateQrUseCase: GenerateQrUseCase;
+  private readonly generateDocumentUseCase: GenerateDocumentUseCase;
+  private readonly signedXmlUseCase: SignedXmlUseCase;
   private readonly sifenRepository: SifenRepository;
 
   constructor() {
@@ -33,6 +39,10 @@ export class SifenService {
     this.obtainDigitalSignUseCase = new ObtainDigitalSignUseCase(
       this.sifenRepository,
     );
+    this.generateDocumentUseCase = new GenerateDocumentUseCase(
+      this.sifenRepository,
+    );
+    this.signedXmlUseCase = new SignedXmlUseCase(this.sifenRepository);
     this.generateQrUseCase = new GenerateQrUseCase(this.sifenRepository);
   }
 
@@ -62,6 +72,32 @@ export class SifenService {
         await this.generateQrUseCase.execute(generationQrDto);
 
       return generationQr;
+    } catch (error) {
+      throw error;
+    }
+  }
+
+  generateDocument(
+    generateDocumentoElectronicoDto: GenerateDocumentoElectronicoDto,
+  ) {
+    const xml = this.generateDocumentUseCase.execute(
+      generateDocumentoElectronicoDto,
+    );
+    return xml;
+  }
+
+  async signedXml(
+    xml: string,
+    tag: string,
+    responseDigitalSign: ResponseDigitalSign,
+  ): Promise<string> {
+    try {
+      const xmlSignd = await this.signedXmlUseCase.execute(
+        xml,
+        tag,
+        responseDigitalSign,
+      );
+      return xmlSignd;
     } catch (error) {
       throw error;
     }
