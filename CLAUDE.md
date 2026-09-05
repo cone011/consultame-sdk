@@ -1,0 +1,116 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## Project overview
+
+`consultame-sdk` is a TypeScript library that builds the SOAP/XML envelopes and cryptographic
+inputs needed to integrate with **SIFEN** (Sistema Integrado de Facturación Electrónica Nacional
+de Paraguay). It does **not** perform HTTP requests to SIFEN or sign XML itself — it only builds
+XML, extracts certs/keys from `.p12`/`.pfx` files, and generates the QR code embedded in a
+*signed* electronic document. The consuming application is responsible for signing and sending.
+
+The full public API, DTOs, error cases and the exact QR-generation algorithm are documented in
+`README.md` (in Spanish) — read it before changing any of `consultRuc`, `consultDocument`,
+`consultBatch`, `obtainDigitalSign`, or `generateQr`, since their wire formats must match the
+SIFEN Manual Técnico exactly. The README predates the `generateDocument` feature described below.
+
+## Commands
+
+Package manager is **pnpm** (see `pnpm-lock.yaml` / `pnpm-workspace.yaml`).
+
+- `pnpm build` — `tsup` (dual CJS+ESM bundle) then `pnpm build:types` (`.d.ts` via `tsc`)
+- `pnpm build:types` — emit only type declarations (`tsc --emitDeclarationOnly --declarationMap`)
+- `pnpm dev` — `tsup --watch`
+- `pnpm typecheck` — `tsc --noEmit`
+- `pnpm play` — run `src/index.ts` directly with `tsx`, for manual/ad-hoc testing
+- `pnpm play:watch` — same, in watch mode
+
+There is no test suite configured (`pnpm test` just exits with an error) and no lint script —
+rely on `pnpm typecheck` and manual verification via `pnpm play` against real/sample SIFEN
+payloads.
+
+## Architecture
+
+Hexagonal architecture (ports & adapters) around the single business module `sifen`:
+
+```
+applications  → SifenService (public facade) + DTOs consumed from outside
+      ↓ orchestrates
+domain        → useCases (one class per operation) + SifenRepository (the port, an interface)
+      ↓ implemented by
+infrastructure → SifenPersistence (the adapter), implements SifenRepository
+```
+
+Call flow for every operation (e.g. `consultRuc`): `SifenService` → `XxxUseCase.execute(dto)` →
+`SifenRepository` port → resolved at construction time to `SifenPersistence` → persistence calls
+into shared utility functions/classes to actually build the XML.
+
+- `domain` has no external dependencies — it only knows the `SifenRepository` contract and
+  use-case orchestration.
+- `infrastructure` holds all concrete details (XML assembly, `node-forge`, `fs`).
+- `applications` is the only layer exported publicly (`src/index.ts` exports `SifenService`).
+- `shared/` holds cross-cutting utilities/DTOs used by `infrastructure` (not part of the public API).
+
+`SifenService` is instantiated with no arguments and wires up its own use cases and
+`SifenPersistence` internally — there is no DI container.
+
+Two operations declared on `SifenRepository`/`SifenPersistence` (`cancelationInvoice`,
+`invalidationInvoice`) are stubs that throw `Method not implemented` and are not yet exposed on
+`SifenService`.
+
+### XML generation pattern
+
+XML is never built with string templates for anything non-trivial. The pattern used throughout
+is: build up a plain JS object mirroring the target XML shape (attributes go under a `$` key,
+text content under `_`), then serialize it once with `xml2js.Builder().buildObject(...)`. Simple
+one-off SOAP envelopes (`consultRuc`/`consultDocument`/`consultBatch`) are still built as raw
+template strings in `functions.utils.ts` and then passed through `normalizeXML` to collapse them
+to a single line (required before signing).
+
+### `Documento` (full electronic document generation)
+
+`src/shared/clases/documento.ts` (`Documento` class) builds the complete Documento Electrónico
+(`rDE`) XML — Factura, Autofactura, Nota de Crédito/Débito, or Remisión — per the SIFEN Manual
+Técnico. It's invoked via `SifenService.generateDocument()` →
+`GenerateDocumentUseCase` → `SifenPersistence.generateDocument()`.
+
+- State is accumulated on the instance in `this.jsonFactura` (typed `any`) as the object is
+  built up section by section (`generateRTE`, `generateDatosOperacion`, `generateTimbrado`,
+  `generateDatosGenerales`, `generateDatosEspecificosPorTipoDE`, `generateDatosDetalleDocumento`,
+  `generateTotaleDocumentoElectronico`, etc.), mirroring the SIFEN field-group naming (`gDatGralOpe`,
+  `gDtipDE`, `gCamItem`, ...). Methods are arrow-function instance properties (not prototype
+  methods) so `this` stays bound without manual `.bind()`.
+- `idTipoDocumento` (1=Factura, 4=Autofactura, 5/6=Nota Crédito/Débito, 7=Remisión) gates which
+  branches run throughout the class — most section-generator methods take it and switch behavior
+  on it. When adding a new document type or field, follow this existing branching style rather
+  than introducing a different structure.
+- The CDC (`documentoElectronicoId`) is generated by `generateDocumentoElectronicoId` unless the
+  caller passes `esInfozoom: true` with a precomputed `datosCodigo`, in which case that CDC is
+  reused as-is (interop with the legacy Infozoom system).
+- Line-item math (unit prices, discounts, IVA breakdown per item) is delegated to the sibling
+  `DetalleDocumento` class (`src/shared/clases/detalleDocumento.ts`); document-level totals are
+  aggregated afterwards in `Documento.generateTotaleDocumentoElectronico`.
+- Lookup tables (departamentos, ciudades, monedas, tipos de documento, etc.) live in
+  `src/shared/utils/dictionary.utils.ts` and are matched with `.find(item => item.codigo === x)!`
+  — a missing code throws (non-null assertion), so any new codigo passed in must exist in the
+  corresponding dictionary array.
+- DTOs for this feature are in `src/shared/clases/documento.dto.ts`, separate from the
+  `sifen/applications/dtos` barrel used by the older consult/QR operations.
+
+### Utility functions
+
+`src/shared/functions/functions.utils.ts` — not part of the public API, but central to every
+persistence method: SOAP envelope builders (`generateConsultRucXml`, etc.), `normalizeXML`,
+`readDigitalSign` (node-forge `.p12`/`.pfx` parsing), `generateQr` (parses signed XML with
+`xml2js`, must find `rDE > Signature` or it throws, builds the QR link, hashes with
+`crypto-js/sha256`, re-embeds into `gCamFuFD > dCarQR`), and digit-verification helpers
+(`calculateDigitVerification` / `calcularDigitoVerificador` — two near-duplicate implementations
+of the módulo-11 algorithm; check both before "fixing" one).
+
+## Notes
+
+- Node 22+ (`engines.node` in `package.json`) is required.
+- Build output is dual CJS+ESM (`tsup.config.ts`, target `node22`); `dist/` is what gets
+  published (`files: ["dist"]`), never edit it by hand.
+- `esbuild` local builds are disallowed via pnpm (`pnpm-workspace.yaml: allowBuilds.esbuild: false`).

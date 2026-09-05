@@ -8,6 +8,7 @@ import {
   readDigitalSign,
   normalizeXML,
   generateQr,
+  signXml,
 } from "../../../shared/functions/functions.utils";
 import {
   ConsultRucDto,
@@ -73,7 +74,7 @@ export class SifenPersistence implements SifenRepository {
     try {
       const digitalSign = await generateQr(generationQrDto);
 
-      return digitalSign;
+      return normalizeXML(digitalSign);
     } catch (error) {
       console.log(error);
       throw error;
@@ -91,6 +92,21 @@ export class SifenPersistence implements SifenRepository {
       );
 
       return xmlFormated;
+    } catch (error) {
+      console.log(error);
+      throw error;
+    }
+  }
+
+  async signedXml(
+    xml: string,
+    tag: string,
+    responseDigitalSign: ResponseDigitalSign,
+  ): Promise<string> {
+    try {
+      const xmlSigned = await signXml(xml, tag, responseDigitalSign);
+
+      return xmlSigned;
     } catch (error) {
       console.log(error);
       throw error;

@@ -4,3 +4,4 @@ export { ConsultDocumentUseCase } from "./consultDocument.useCase";
 export { ObtainDigitalSignUseCase } from "./obtainDigitalSign.useCase";
 export { GenerateQrUseCase } from "./generateQr.useCase";
 export { GenerateDocumentUseCase } from "./generateDocument.useCase";
+export { SignedXmlUseCase } from "./signedXml.useCase";

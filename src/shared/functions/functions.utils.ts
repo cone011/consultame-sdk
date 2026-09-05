@@ -11,6 +11,7 @@ import { ResponseDigitalSign } from "../dto/responseDigitalSign.dto";
 import * as xml2js from "xml2js";
 import { LINK_SIFEN, SIFEN_ENVIRONMENT } from "../utils/dictionary.utils";
 import sha256 from "crypto-js/sha256";
+import { SignedXml } from "xml-crypto";
 
 export const calculateDigitVerification = (
   value: string,
@@ -131,16 +132,34 @@ export const readDigitalSign = (
     throw new Error("La firma digital no contiene una llave privada");
   }
 
-  const bolsaCertificado = bolsas.find(
+  const llave = bolsaLlave.key as forge.pki.rsa.PrivateKey;
+
+  const certificados = bolsas.filter(
     (bolsa) => bolsa.type === forge.pki.oids.certBag && bolsa.cert,
   );
-  if (!bolsaCertificado?.cert) {
+  if (certificados.length === 0) {
     throw new Error("La firma digital no contiene un certificado");
+  }
+
+  // Un .p12/.pfx puede traer más de un certificado (por ejemplo la cadena
+  // completa emisor + intermedia). Se debe usar el certificado cuyo par de
+  // llave pública corresponda a la llave privada firmante; de lo contrario
+  // SIFEN rechaza el documento con "Valor de la firma (SignatureValue)
+  // diferente del calculado por el PKI" porque el KeyInfo no coincide con
+  // quien realmente firmó.
+  const bolsaCertificado = certificados.find((bolsa) => {
+    const publicKey = bolsa.cert!.publicKey as forge.pki.rsa.PublicKey;
+    return publicKey.n.equals(llave.n);
+  });
+  if (!bolsaCertificado?.cert) {
+    throw new Error(
+      "Ningún certificado de la firma digital corresponde a la llave privada",
+    );
   }
 
   return {
     certificado: forge.pki.certificateToPem(bolsaCertificado.cert),
-    llavePrivada: forge.pki.privateKeyToPem(bolsaLlave.key),
+    llavePrivada: forge.pki.privateKeyToPem(llave),
   };
 };
 
@@ -256,12 +275,26 @@ export const generateQr = async (
 
     qr += "&cHashQR=" + valueHashed;
 
-    xmlObject["rDE"]["gCamFuFD"]["dCarQR"] = {
-      _: linkQr + qr,
-    };
-    const builder = new xml2js.Builder();
+    const dCarQR = (linkQr + qr)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;");
 
-    const xmlWithQR = builder.buildObject(xmlObject);
+    // No se reconstruye el XML completo (xml2js.Builder) para no re-serializar
+    // el bloque DE/Signature ya firmado: cualquier reserialización, aunque
+    // lógicamente equivalente, puede canonizar distinto en el validador de
+    // SIFEN y producir "Valor de la firma (SignatureValue) diferente del
+    // calculado por el PKI". Se inserta gCamFuFD como texto plano, dejando
+    // intactos los bytes que fueron firmados.
+    const cierreRDE = xml.lastIndexOf("</rDE>");
+    if (cierreRDE === -1) {
+      throw new Error("No se encontró el cierre de </rDE> en el XML firmado");
+    }
+
+    const xmlWithQR =
+      xml.slice(0, cierreRDE) +
+      `<gCamFuFD><dCarQR>${dCarQR}</dCarQR></gCamFuFD>` +
+      xml.slice(cierreRDE);
 
     return xmlWithQR;
   } catch (error) {
@@ -361,4 +394,51 @@ export const convertToFormatDateSET = (fecha: Date): string => {
   const seconds = leftZero(fecha.getSeconds(), 2);
 
   return `${year}-${month}-${day}T${hours}:${minutes}:${seconds}`;
+};
+
+export const signXml = async (
+  xml: string,
+  tag: string,
+  responseDigitalSign: ResponseDigitalSign,
+): Promise<string> => {
+  try {
+    const cleanCert = responseDigitalSign.certificado
+      .replace(/-----BEGIN CERTIFICATE-----/, "")
+      .replace(/-----END CERTIFICATE-----/, "")
+      .replace(/\r?\n/g, "")
+      .trim();
+
+    const signed = new SignedXml({
+      privateKey: responseDigitalSign.llavePrivada,
+      publicCert: responseDigitalSign.certificado,
+      getKeyInfoContent: () =>
+        `<X509Data><X509Certificate>${cleanCert}</X509Certificate></X509Data>`,
+    });
+
+    signed.addReference({
+      xpath: `//*[local-name()='${tag}']`,
+      digestAlgorithm: "http://www.w3.org/2001/04/xmlenc#sha256",
+      transforms: [
+        "http://www.w3.org/2000/09/xmldsig#enveloped-signature",
+        "http://www.w3.org/2001/10/xml-exc-c14n#",
+      ],
+    });
+
+    signed.signatureAlgorithm =
+      "http://www.w3.org/2001/04/xmldsig-more#rsa-sha256";
+    signed.canonicalizationAlgorithm =
+      "http://www.w3.org/2001/10/xml-exc-c14n#";
+
+    signed.computeSignature(xml, {
+      location: {
+        reference: `//*[local-name()='${tag}']`,
+        action: "after",
+      },
+    });
+
+    return signed.getSignedXml();
+  } catch (error) {
+    console.log(error);
+    throw error;
+  }
 };

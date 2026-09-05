@@ -21,4 +21,9 @@ export interface SifenRepository {
   generateDocument(
     generateDocumentoElectronicoDto: GenerateDocumentoElectronicoDto,
   ): string;
+  signedXml(
+    xml: string,
+    tag: string,
+    responseDigitalSign: ResponseDigitalSign,
+  ): Promise<string>;
 }
