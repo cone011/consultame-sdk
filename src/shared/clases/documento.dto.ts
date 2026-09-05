@@ -281,7 +281,7 @@ export interface DetalleFacturaItemDto {
   dncp?: DncpDto;
   descripcion: string;
   idUnidadMedida: number;
-  cantidad: number;
+  cantidad: string | number;
   precioUnitario: number;
   idMoneda?: string;
   /** @deprecated typo histórico, ver idMoneda — detalleDocumento.ts lo usa en el cálculo de anticipos */
@@ -569,7 +569,7 @@ export interface TransporteDto {
 // Entrada principal
 // ---------------------------------------------------------------------------
 
-export interface DatosFacturaContainerDto {
+export interface GenerateDocumentoElectronicoDto {
   emisor: EmisorDto;
   cliente: ClienteDto;
   timbrado: TimbradoDto;
@@ -581,11 +581,4 @@ export interface DatosFacturaContainerDto {
   detalleFactura: DetalleFacturaItemDto[];
   documentosAsociados?: DocumentosAsociadosDto;
   transporte?: TransporteDto;
-  /** cuando viene true, el CDC ya fue calculado externamente y se recibe en datosCodigo */
-  esInfozoom?: boolean;
-  datosCodigo?: DocumentoElectronicoIdResultDto;
-}
-
-export interface GenerateDocumentoElectronicoDto {
-  datosFactura: DatosFacturaContainerDto;
 }

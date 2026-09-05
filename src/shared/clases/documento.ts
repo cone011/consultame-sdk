@@ -104,27 +104,19 @@ export class Documento {
       detalleFactura,
       documentosAsociados,
       transporte,
-      esInfozoom = false,
-      datosCodigo,
-    } = datos.datosFactura;
+    } = datos;
     try {
-      let datosCDC: DocumentoElectronicoIdResultDto;
-
-      if (!esInfozoom) {
-        datosCDC = this.generateDocumentoElectronicoId({
-          idTipoFactura: datosOperacion.idTipoDocumento,
-          rucEmisor: emisor.rucEmisor,
-          digitoVerificadorEmisor: emisor.digitoVerificadorEmisor,
-          establecimiento: timbrado.establecimiento,
-          puntoExpedicion: timbrado.puntoExpedicion,
-          numeroDocumento: timbrado.numeroDocumento,
-          tipoContribuyente: emisor.idTipoContribuyente,
-          fechaEmision: fechaEmision,
-          tipoEmision: idTipoEmision,
-        });
-      } else {
-        datosCDC = datosCodigo!;
-      }
+      const datosCDC = this.generateDocumentoElectronicoId({
+        idTipoFactura: datosOperacion.idTipoDocumento,
+        rucEmisor: emisor.rucEmisor,
+        digitoVerificadorEmisor: emisor.digitoVerificadorEmisor,
+        establecimiento: timbrado.establecimiento,
+        puntoExpedicion: timbrado.puntoExpedicion,
+        numeroDocumento: timbrado.numeroDocumento,
+        tipoContribuyente: emisor.idTipoContribuyente,
+        fechaEmision: fechaEmision,
+        tipoEmision: idTipoEmision,
+      });
 
       const { documentoElectronicoId, cdcDigitoVerificador, codigoSeguridad } =
         datosCDC;
@@ -1208,7 +1200,9 @@ export class Documento {
         currentItem["cUniMed"] = currentDetalle.idUnidadMedida;
         currentItem["dDesUniMed"] = unidadMedida;
 
-        currentItem["dCantProSer"] = currentDetalle.cantidad;
+        currentItem["dCantProSer"] = parseFloat(
+          String(currentDetalle.cantidad),
+        );
 
         if (currentDetalle.idPais) {
           pais = PAISES.find(
@@ -1618,7 +1612,8 @@ export class Documento {
     let totalDocument = 0;
     function recursiveWay(arr: DetalleFacturaItemDto[]): number {
       if (arr.length === 0) return totalDocument;
-      totalDocument += arr[0].cantidad * arr[0].precioUnitario;
+      totalDocument +=
+        parseFloat(String(arr[0].cantidad)) * arr[0].precioUnitario;
       return recursiveWay(arr.slice(1));
     }
     return recursiveWay(arr);

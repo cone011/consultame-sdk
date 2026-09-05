@@ -102,64 +102,62 @@ console.log(firma.llavePrivada); // PEM de la llave privada
 
 // 5) Generar el XML completo de un Documento Electrónico (Factura Electrónica) sin firmar
 const xmlFactura = sifen.generateDocument({
-  datosFactura: {
-    emisor: {
-      rucEmisor: "80012345",
-      digitoVerificadorEmisor: "6",
-      idTipoContribuyente: 2,
-      razonSocial: "Consultame S.A.",
-      direccion: "Avda. Mariscal López 1234",
-      idDepartamento: 1,
-      idDistrito: 1,
-      idCiudad: 1,
-      telefono: "021123456",
-    },
-    cliente: {
-      idTipoReceptor: 1,
-      idTipoOperacion: 1,
-      idPais: "PRY",
-      esContribuyente: true,
-      idTipoContribuyente: 2,
-      ruc: "80099999",
-      digitoVerificado: "1",
-      razonSocial: "Cliente Ejemplo S.R.L.",
-      direccion: "Calle Falsa 123",
-    },
-    timbrado: {
-      timbrado: "12558651",
-      establecimiento: 1,
-      puntoExpedicion: 1,
-      numeroDocumento: 1,
-      fechaTimbrado: "2024-01-01",
-    },
-    idTipoEmision: 1,
-    datosOperacion: {
-      idTipoDocumento: 1, // 1 = Factura Electrónica
-      idMoneda: "PYG",
-      idTipoTransaccion: 1,
-      idTipoImpuesto: 1,
-    },
-    fechaEmision: "2024-05-20T10:00:00",
-    datosFactura: {
-      idPresencia: 1,
-      condicion: {
-        idCondicion: 1, // Contado
-        formasPagos: [{ idFormaPago: 1, idMoneda: "PYG", monto: 110000 }],
-      },
-    },
-    detalleFactura: [
-      {
-        codigo: "0001",
-        descripcion: "Servicio de consultoría",
-        idUnidadMedida: 77, // Unidad
-        cantidad: 1,
-        precioUnitario: 110000,
-        idIva: 1, // Gravado IVA
-        ivaBase: 100,
-        tasaIva: 10,
-      },
-    ],
+  emisor: {
+    rucEmisor: "80012345",
+    digitoVerificadorEmisor: "6",
+    idTipoContribuyente: 2,
+    razonSocial: "Consultame S.A.",
+    direccion: "Avda. Mariscal López 1234",
+    idDepartamento: 1,
+    idDistrito: 1,
+    idCiudad: 1,
+    telefono: "021123456",
   },
+  cliente: {
+    idTipoReceptor: 1,
+    idTipoOperacion: 1,
+    idPais: "PRY",
+    esContribuyente: true,
+    idTipoContribuyente: 2,
+    ruc: "80099999",
+    digitoVerificado: "1",
+    razonSocial: "Cliente Ejemplo S.R.L.",
+    direccion: "Calle Falsa 123",
+  },
+  timbrado: {
+    timbrado: "12558651",
+    establecimiento: 1,
+    puntoExpedicion: 1,
+    numeroDocumento: 1,
+    fechaTimbrado: "2024-01-01",
+  },
+  idTipoEmision: 1,
+  datosOperacion: {
+    idTipoDocumento: 1, // 1 = Factura Electrónica
+    idMoneda: "PYG",
+    idTipoTransaccion: 1,
+    idTipoImpuesto: 1,
+  },
+  fechaEmision: "2024-05-20T10:00:00",
+  datosFactura: {
+    idPresencia: 1,
+    condicion: {
+      idCondicion: 1, // Contado
+      formasPagos: [{ idFormaPago: 1, idMoneda: "PYG", monto: 110000 }],
+    },
+  },
+  detalleFactura: [
+    {
+      codigo: "0001",
+      descripcion: "Servicio de consultoría",
+      idUnidadMedida: 77, // Unidad
+      cantidad: 1,
+      precioUnitario: 110000,
+      idIva: 1, // Gravado IVA
+      ivaBase: 100,
+      tasaIva: 10,
+    },
+  ],
 });
 
 // 6) Firmar digitalmente (XMLDSig) el Documento Electrónico generado (asíncrono)
@@ -461,17 +459,16 @@ descuentos, anticipos e IVA) y los totales del documento.
 > este XML, la aplicación consumidora lo firma digitalmente (XMLDSig), y recién ese XML firmado
 > se le pasa a `generateQr` para incrustar el código QR.
 
-| Parámetro      | Tipo                              | Descripción                                          |
-| -------------- | ---------------------------------- | ----------------------------------------------------- |
-| `datosFactura` | `DatosFacturaContainerDto`         | Todos los datos del documento a generar (ver abajo). |
+`generateDocumentoElectronicoDto` recibe todos los datos del documento directamente (ver
+estructura abajo).
 
 **Retorna:** `string` — XML del `rDE` normalizado (sin saltos de línea ni tabulaciones), listo
 para firmar.
 
-#### Estructura de `datosFactura`
+#### Estructura de `generateDocumentoElectronicoDto`
 
 ```ts
-interface DatosFacturaContainerDto {
+interface GenerateDocumentoElectronicoDto {
   emisor: EmisorDto; // datos del emisor (RUC, razón social, dirección, ubicación...)
   cliente: ClienteDto; // datos del receptor
   timbrado: TimbradoDto; // timbrado, establecimiento, punto de expedición, número
@@ -482,15 +479,13 @@ interface DatosFacturaContainerDto {
   detalleFactura: DetalleFacturaItemDto[]; // ítems de la operación
   documentosAsociados?: DocumentosAsociadosDto;
   transporte?: TransporteDto; // solo Factura (1) y Remisión (7)
-  esInfozoom?: boolean; // true si el CDC ya fue calculado externamente (interop legado)
-  datosCodigo?: DocumentoElectronicoIdResultDto; // CDC precalculado, requerido si esInfozoom = true
 }
 ```
 
 `datosOperacion.idTipoDocumento` determina qué documento se genera y qué otros campos son
 obligatorios:
 
-| `idTipoDocumento` | Documento              | Campo específico requerido en `datosFactura.datosFactura` |
+| `idTipoDocumento` | Documento              | Campo específico requerido en `datosFactura` |
 | ------------------ | ----------------------- | ----------------------------------------------------------- |
 | `1`                 | Factura Electrónica     | `condicion` (y opcionalmente `comprasPublicas` si `idTipoOperacion === 3`) |
 | `4`                 | Autofactura             | `autoFactura`                                                |
@@ -507,64 +502,62 @@ inexistente hace que la librería lance un error al no encontrar la descripción
 
 ```ts
 const xml = sifen.generateDocument({
-  datosFactura: {
-    emisor: {
-      rucEmisor: "80012345",
-      digitoVerificadorEmisor: "6",
-      idTipoContribuyente: 2,
-      razonSocial: "Consultame S.A.",
-      direccion: "Avda. Mariscal López 1234",
-      idDepartamento: 1, // CAPITAL
-      idDistrito: 1, // ASUNCION (DISTRITO)
-      idCiudad: 1, // ASUNCION (DISTRITO)
-      telefono: "021123456",
-    },
-    cliente: {
-      idTipoReceptor: 1,
-      idTipoOperacion: 1,
-      idPais: "PRY",
-      esContribuyente: true,
-      idTipoContribuyente: 2,
-      ruc: "80099999",
-      digitoVerificado: "1",
-      razonSocial: "Cliente Ejemplo S.R.L.",
-      direccion: "Calle Falsa 123",
-    },
-    timbrado: {
-      timbrado: "12558651",
-      establecimiento: 1,
-      puntoExpedicion: 1,
-      numeroDocumento: 1,
-      fechaTimbrado: "2024-01-01",
-    },
-    idTipoEmision: 1,
-    datosOperacion: {
-      idTipoDocumento: 1, // Factura Electrónica
-      idMoneda: "PYG",
-      idTipoTransaccion: 1, // Venta de mercadería
-      idTipoImpuesto: 1, // IVA
-    },
-    fechaEmision: "2024-05-20T10:00:00",
-    datosFactura: {
-      idPresencia: 1, // Operación presencial
-      condicion: {
-        idCondicion: 1, // Contado
-        formasPagos: [{ idFormaPago: 1, idMoneda: "PYG", monto: 110000 }], // Efectivo
-      },
-    },
-    detalleFactura: [
-      {
-        codigo: "0001",
-        descripcion: "Servicio de consultoría",
-        idUnidadMedida: 77, // Unidad
-        cantidad: 1,
-        precioUnitario: 110000,
-        idIva: 1, // Gravado IVA
-        ivaBase: 100, // proporción gravada (100%)
-        tasaIva: 10, // tasa de IVA 10%
-      },
-    ],
+  emisor: {
+    rucEmisor: "80012345",
+    digitoVerificadorEmisor: "6",
+    idTipoContribuyente: 2,
+    razonSocial: "Consultame S.A.",
+    direccion: "Avda. Mariscal López 1234",
+    idDepartamento: 1, // CAPITAL
+    idDistrito: 1, // ASUNCION (DISTRITO)
+    idCiudad: 1, // ASUNCION (DISTRITO)
+    telefono: "021123456",
   },
+  cliente: {
+    idTipoReceptor: 1,
+    idTipoOperacion: 1,
+    idPais: "PRY",
+    esContribuyente: true,
+    idTipoContribuyente: 2,
+    ruc: "80099999",
+    digitoVerificado: "1",
+    razonSocial: "Cliente Ejemplo S.R.L.",
+    direccion: "Calle Falsa 123",
+  },
+  timbrado: {
+    timbrado: "12558651",
+    establecimiento: 1,
+    puntoExpedicion: 1,
+    numeroDocumento: 1,
+    fechaTimbrado: "2024-01-01",
+  },
+  idTipoEmision: 1,
+  datosOperacion: {
+    idTipoDocumento: 1, // Factura Electrónica
+    idMoneda: "PYG",
+    idTipoTransaccion: 1, // Venta de mercadería
+    idTipoImpuesto: 1, // IVA
+  },
+  fechaEmision: "2024-05-20T10:00:00",
+  datosFactura: {
+    idPresencia: 1, // Operación presencial
+    condicion: {
+      idCondicion: 1, // Contado
+      formasPagos: [{ idFormaPago: 1, idMoneda: "PYG", monto: 110000 }], // Efectivo
+    },
+  },
+  detalleFactura: [
+    {
+      codigo: "0001",
+      descripcion: "Servicio de consultoría",
+      idUnidadMedida: 77, // Unidad
+      cantidad: 1,
+      precioUnitario: 110000,
+      idIva: 1, // Gravado IVA
+      ivaBase: 100, // proporción gravada (100%)
+      tasaIva: 10, // tasa de IVA 10%
+    },
+  ],
 });
 ```
 
@@ -579,15 +572,11 @@ const xml = sifen.generateDocument({
 
 ```ts
 try {
-  const xml = sifen.generateDocument({ datosFactura: { ... } });
+  const xml = sifen.generateDocument({ ... });
 } catch (error) {
   // datos faltantes según el tipo de documento, o código inexistente en el diccionario
 }
 ```
-
-> **Nota sobre Infozoom:** si `esInfozoom: true`, el CDC no se recalcula — se reutiliza el que
-> venga en `datosCodigo` (`{ documentoElectronicoId, cdcDigitoVerificador, codigoSeguridad }`),
-> pensado para interoperar con el sistema legado Infozoom que ya trae el CDC calculado.
 
 ---
 
@@ -718,7 +707,8 @@ interface InvalidationInvoiceDto extends GenerateIdDto {
 `generateDocument` no extiende `GenerateIdDto` — usa su propia familia de DTOs, definida en
 [`src/shared/clases/documento.dto.ts`](src/shared/clases/documento.dto.ts) en vez del barrel
 `src/sifen/applications/dtos`. El contrato de entrada es `GenerateDocumentoElectronicoDto`
-(ver [estructura de `datosFactura`](#estructura-de-datosfactura) más arriba); ahí también viven
+(ver [estructura de `generateDocumentoElectronicoDto`](#estructura-de-generatedocumentoelectronicodto)
+más arriba); ahí también viven
 `EmisorDto`, `ClienteDto`, `TimbradoDto`, `DetalleFacturaItemDto` y el resto de los tipos
 específicos por sección del Manual Técnico (autofactura, nota de crédito/débito, remisión,
 transporte, condición de pago, etc.).

@@ -99,10 +99,11 @@ export class DetalleDocumento {
     }
 
     if (datos.descuentoGlobal && datos.descuentoGlobal > 0) {
-      const subtotal = datos.cantidad * datos.precioUnitario;
+      const cantidad = parseFloat(String(datos.cantidad));
+      const subtotal = cantidad * datos.precioUnitario;
       const pesoPorc = (100 * subtotal) / totalDocumento;
       const descuentoGlobalAplicado = (datos.descuentoGlobal * pesoPorc) / 100;
-      const descuentoGlobalUnitario = descuentoGlobalAplicado / datos.cantidad;
+      const descuentoGlobalUnitario = descuentoGlobalAplicado / cantidad;
 
       result.dDescGloItem = Number(
         parseFloat(descuentoGlobalUnitario + "").toFixed(8),
