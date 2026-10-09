@@ -214,7 +214,7 @@ export class DetalleDocumento {
     result.dBasGravIVA = 0; //Valor por defecto
     if (datos.idIva == 1 || datos.idIva == 4) {
       result.dBasGravIVA =
-        (100 * datos.precioUnitario * datos.ivaBase!) /
+        (100 * totalItem * datos.ivaBase!) /
         (10000 + datos.tasaIva! * datos.ivaBase!);
 
       if (result.dBasGravIVA) {

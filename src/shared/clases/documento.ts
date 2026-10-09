@@ -1265,7 +1265,7 @@ export class Documento {
             currentItem["gCamIVA"] =
               DetalleDocumento.generateDatosItemsOperacionIVA(
                 currentDetalle,
-                totalDocumento,
+                currentItem["gValorItem"]!.gValorRestaItem.dTotOpeItem,
               ) as CamIvaItemDto;
           }
         }
