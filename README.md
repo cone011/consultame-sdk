@@ -51,7 +51,6 @@ Dependencias en tiempo de ejecución:
 | [`node-forge`](https://www.npmjs.com/package/node-forge) | Leer los certificados `.p12`/`.pfx` y exportarlos a PEM.     |
 | [`xml2js`](https://www.npmjs.com/package/xml2js)         | Parsear el XML firmado al generar el QR.                     |
 | [`xml-crypto`](https://www.npmjs.com/package/xml-crypto) | Firmar digitalmente (XMLDSig) el Documento Electrónico generado. |
-| [`crypto-js`](https://www.npmjs.com/package/crypto-js)   | Calcular el hash SHA-256 (`cHashQR`) del código QR.          |
 
 La librería se publica en formato dual **CommonJS + ESM** con tipos incluidos:
 

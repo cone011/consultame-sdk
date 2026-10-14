@@ -19,7 +19,7 @@ import {
   SIFEN_ENVIRONMENT,
   TIPOS_DOCUMENTOS,
 } from "../utils/dictionary.utils";
-import sha256 from "crypto-js/sha256";
+import { createHash } from "crypto";
 import { SignedXml } from "xml-crypto";
 
 export const calculateDigitVerification = (
@@ -442,7 +442,9 @@ export const generateQr = async (
     qr += "IdCSC=" + idCsc;
 
     const valueForHash = qr;
-    const valueHashed = sha256(valueForHash + csc);
+    const valueHashed = createHash("sha256")
+      .update(valueForHash + csc, "utf8")
+      .digest("hex");
 
     qr += "&cHashQR=" + valueHashed;
 

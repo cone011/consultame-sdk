@@ -127,7 +127,7 @@ exc-c14n, SHA-256 digest, RSA-SHA256, `Signature` inserted right after the node 
 `readDigitalSign` (node-forge `.p12`/`.pfx` parsing; when the bag holds several certs it picks the one
 whose RSA modulus matches the private key), `generateQr` (parses signed XML with
 `xml2js`, must find `rDE > Signature` or it throws, builds the QR link, hashes with
-`crypto-js/sha256`, re-embeds into `gCamFuFD > dCarQR`), and digit-verification helpers
+`node:crypto` SHA-256, re-embeds into `gCamFuFD > dCarQR`), and digit-verification helpers
 (`calculateDigitVerification` / `calcularDigitoVerificador` — two near-duplicate implementations
 of the módulo-11 algorithm; check both before "fixing" one).
 
