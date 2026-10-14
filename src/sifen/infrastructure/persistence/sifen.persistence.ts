@@ -5,6 +5,7 @@ import {
   generateConsultBatchXml,
   generateConsultDocumentXml,
   generateConsultRucXml,
+  generateNominationInvoiceXml,
   readDigitalSign,
   normalizeXML,
   generateQr,
@@ -16,6 +17,7 @@ import {
   ConsultDocumentDto,
   DigitalSignDto,
   GenerationQrDto,
+  NominationInvoiceDto,
 } from "../../applications/dtos";
 import { CancelInvoiceDto } from "../../applications/dtos/cancelDocument.dto";
 import { InvalidationInvoiceDto } from "../../applications/dtos/invalidationInvoice.dto";
@@ -53,6 +55,15 @@ export class SifenPersistence implements SifenRepository {
   invalidationInvoice(invalidationInvoiceDto: InvalidationInvoiceDto): string {
     try {
       throw new Error("Method not implemented.");
+    } catch (error) {
+      console.log(error);
+      throw error;
+    }
+  }
+
+  nominationInvoice(nominationInvoiceDto: NominationInvoiceDto): string {
+    try {
+      return generateNominationInvoiceXml(nominationInvoiceDto);
     } catch (error) {
       console.log(error);
       throw error;

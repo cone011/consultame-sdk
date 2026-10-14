@@ -4,12 +4,21 @@ import {
   ConsultRucDto,
   DigitalSignDto,
   GenerationQrDto,
+  NominationInvoiceDto,
 } from "../../sifen/applications/dtos";
 import { readFileSync } from "fs";
 import forge from "node-forge";
 import { ResponseDigitalSign } from "../dto/responseDigitalSign.dto";
 import * as xml2js from "xml2js";
-import { LINK_SIFEN, SIFEN_ENVIRONMENT } from "../utils/dictionary.utils";
+import {
+  CIUDADES,
+  DEPARTAMENTOS,
+  DISTRICTOS,
+  LINK_SIFEN,
+  PAISES,
+  SIFEN_ENVIRONMENT,
+  TIPOS_DOCUMENTOS,
+} from "../utils/dictionary.utils";
 import sha256 from "crypto-js/sha256";
 import { SignedXml } from "xml-crypto";
 
@@ -107,6 +116,168 @@ export const generateConsultBatchXml = (
                       </rEnviConsLoteDe>\n\
                   </env:Body>\n\
             </env:Envelope>\n`;
+};
+
+const validateNominationInvoice = (dto: NominationInvoiceDto): void => {
+  if (!/^\d{44}$/.test(dto.cdc)) {
+    throw new Error("El CDC debe tener 44 dígitos");
+  }
+  if (dto.motivo.trim().length < 5 || dto.motivo.trim().length > 500) {
+    throw new Error("El motivo debe tener entre 5 y 500 caracteres");
+  }
+  if (
+    dto.razonSocial.trim().length < 4 ||
+    dto.razonSocial.trim().length > 255
+  ) {
+    throw new Error("La razón social debe tener entre 4 y 255 caracteres");
+  }
+  if (dto.esContribuyente !== (dto.idTipoReceptor === 1)) {
+    throw new Error(
+      "idTipoReceptor (1 = contribuyente, 2 = no contribuyente) no coincide con esContribuyente",
+    );
+  }
+  // B2B (1) exige contribuyente; B2C (2) y B2F (4) exigen no contribuyente (4475)
+  if (![1, 2, 4].includes(dto.idTipoOperacion)) {
+    throw new Error("idTipoOperacion debe ser 1 (B2B), 2 (B2C) o 4 (B2F)");
+  }
+  if (dto.esContribuyente !== (dto.idTipoOperacion === 1)) {
+    throw new Error(
+      "B2B exige receptor contribuyente; B2C y B2F exigen no contribuyente",
+    );
+  }
+  // PRY salvo en B2F, donde debe ser distinto de PRY (4476)
+  if ((dto.idTipoOperacion === 4) === (dto.idPais === "PRY")) {
+    throw new Error(
+      "idPais debe ser PRY, salvo en B2F donde debe ser distinto de PRY",
+    );
+  }
+  if (dto.esContribuyente) {
+    if (
+      !dto.idTipoContribuyente ||
+      !dto.ruc ||
+      dto.digitoVerificado === undefined
+    ) {
+      throw new Error(
+        "Receptor contribuyente: idTipoContribuyente, ruc y digitoVerificado son obligatorios",
+      );
+    }
+  } else if (!dto.idTipoDocumento || !dto.numeroDocumento) {
+    throw new Error(
+      "Receptor no contribuyente: idTipoDocumento y numeroDocumento son obligatorios",
+    );
+  }
+  if (dto.idTipoOperacion === 4 && !dto.direccion) {
+    throw new Error("B2F: la dirección del receptor es obligatoria");
+  }
+  if (dto.direccion && !dto.numeroCasa) {
+    throw new Error("numeroCasa es obligatorio si se informa la dirección");
+  }
+};
+
+export const generateNominationInvoiceXml = (
+  dto: NominationInvoiceDto,
+): string => {
+  validateNominationInvoice(dto);
+
+  const pais = PAISES.find((item) => item.codigo === dto.idPais)!.descripcion;
+
+  const rGEveNom: any = {
+    Id: dto.cdc,
+    mOtEve: dto.motivo.trim(),
+    iNatRec: dto.idTipoReceptor,
+    iTiOpe: dto.idTipoOperacion,
+    cPaisRec: dto.idPais,
+    dDesPaisRe: pais,
+  };
+
+  if (dto.esContribuyente) {
+    rGEveNom.iTiContRec = dto.idTipoContribuyente;
+    rGEveNom.dRucRec = dto.ruc;
+    rGEveNom.dDVRec = dto.digitoVerificado;
+  } else {
+    rGEveNom.iTipIDRec = dto.idTipoDocumento;
+    rGEveNom.dDTipIDRec =
+      dto.idTipoDocumento === 9 && dto.otroTipoDocumento
+        ? dto.otroTipoDocumento
+        : TIPOS_DOCUMENTOS.find((item) => item.codigo === dto.idTipoDocumento)!
+            .descripcion;
+    rGEveNom.dNumIDRec = dto.numeroDocumento!.trim();
+  }
+
+  rGEveNom.dNomRec = dto.razonSocial.trim();
+
+  if (dto.nombreFantasia) rGEveNom.dNomFanRec = dto.nombreFantasia.trim();
+  if (dto.direccion) {
+    rGEveNom.dDirRec = dto.direccion.trim();
+    rGEveNom.dNumCasRec = dto.numeroCasa!.trim();
+  }
+
+  // Igual que en gDatRec del Documento: en B2F no se informa departamento/distrito/ciudad
+  if (dto.idTipoOperacion !== 4) {
+    if (dto.idDepartamento) {
+      rGEveNom.cDepRec = dto.idDepartamento;
+      rGEveNom.dDesDepRec = DEPARTAMENTOS.find(
+        (item) => item.codigo === dto.idDepartamento,
+      )!.descripcion;
+    }
+    if (dto.idDistricto) {
+      rGEveNom.cDisRec = dto.idDistricto;
+      rGEveNom.dDesDisRec = DISTRICTOS.find(
+        (item) => item.codigo === dto.idDistricto,
+      )!.descripcion;
+    }
+    if (dto.idCiudad) {
+      rGEveNom.cCiuRec = dto.idCiudad;
+      rGEveNom.dDesCiuRec = CIUDADES.find(
+        (item) => item.codigo === dto.idCiudad,
+      )!.descripcion;
+    }
+  }
+
+  if (dto.telefono) rGEveNom.dTelRec = dto.telefono.trim();
+  if (dto.celular) rGEveNom.dCelRec = dto.celular.trim();
+  if (dto.email) rGEveNom.dEmailRec = dto.email.trim();
+  if (dto.codigoCliente) rGEveNom.dCodCliente = dto.codigoCliente.trim();
+
+  const xsd = "http://ekuatia.set.gov.py/sifen/xsd";
+  const schemaLocation = `${xsd} siRecepEvento_v150.xsd`;
+
+  const envelope = {
+    "env:Envelope": {
+      $: { "xmlns:env": "http://www.w3.org/2003/05/soap-envelope" },
+      "env:Header": {},
+      "env:Body": {
+        rEnviEventoDe: {
+          $: { xmlns: xsd },
+          dId: dto.id,
+          dEvReg: {
+            gGroupGesEve: {
+              $: {
+                xmlns: xsd,
+                "xmlns:xsi": "http://www.w3.org/2001/XMLSchema-instance",
+                "xsi:schemaLocation": schemaLocation,
+              },
+              rGesEve: {
+                $: { "xsi:schemaLocation": schemaLocation },
+                rEve: {
+                  $: { Id: dto.id },
+                  dFecFirma: convertToFormatDateSET(new Date()),
+                  dVerFor: 150,
+                  gGroupTiEvt: { rGEveNom },
+                },
+              },
+            },
+          },
+        },
+      },
+    },
+  };
+
+  const builder = new xml2js.Builder({
+    xmldec: { version: "1.0", encoding: "UTF-8", standalone: false },
+  });
+
+  return normalizeXML(builder.buildObject(envelope));
 };
 
 const OIDS_KEYS = [forge.pki.oids.pkcs8ShroudedKeyBag, forge.pki.oids.keyBag];

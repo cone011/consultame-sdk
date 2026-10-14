@@ -6,14 +6,19 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 `consultame-sdk` is a TypeScript library that builds the SOAP/XML envelopes and cryptographic
 inputs needed to integrate with **SIFEN** (Sistema Integrado de Facturación Electrónica Nacional
-de Paraguay). It does **not** perform HTTP requests to SIFEN or sign XML itself — it only builds
-XML, extracts certs/keys from `.p12`/`.pfx` files, and generates the QR code embedded in a
-*signed* electronic document. The consuming application is responsible for signing and sending.
+de Paraguay). It does **not** perform HTTP requests to SIFEN — it builds XML (consult envelopes,
+the full Documento Electrónico, the nomination event), extracts certs/keys from `.p12`/`.pfx`
+files, signs XML (XMLDSig via `xml-crypto`) and generates the QR code embedded in a *signed*
+electronic document. The consuming application is responsible for sending to SIFEN.
+
+Public `SifenService` methods: `consultRuc`, `consultDocument`, `consultBatch`,
+`obtainDigitalSign`, `generateDocument`, `signedXml` (async), `generateQr` (async) and
+`nominationInvoice`.
 
 The full public API, DTOs, error cases and the exact QR-generation algorithm are documented in
-`README.md` (in Spanish) — read it before changing any of `consultRuc`, `consultDocument`,
-`consultBatch`, `obtainDigitalSign`, or `generateQr`, since their wire formats must match the
-SIFEN Manual Técnico exactly. The README predates the `generateDocument` feature described below.
+`README.md` (in Spanish) — read it before changing any of them, since their wire formats must
+match the SIFEN Manual Técnico exactly. Keep the README in sync when adding or changing a public
+method.
 
 ## Commands
 
@@ -57,7 +62,8 @@ into shared utility functions/classes to actually build the XML.
 
 Two operations declared on `SifenRepository`/`SifenPersistence` (`cancelationInvoice`,
 `invalidationInvoice`) are stubs that throw `Method not implemented` and are not yet exposed on
-`SifenService`.
+`SifenService`. Their DTOs (`cancelDocument.dto.ts`, `invalidationInvoice.dto.ts`) are not in the
+`dtos/index.ts` barrel and are imported by path.
 
 ### XML generation pattern
 
@@ -67,6 +73,22 @@ text content under `_`), then serialize it once with `xml2js.Builder().buildObje
 one-off SOAP envelopes (`consultRuc`/`consultDocument`/`consultBatch`) are still built as raw
 template strings in `functions.utils.ts` and then passed through `normalizeXML` to collapse them
 to a single line (required before signing).
+
+### Nomination event (`nominationInvoice`)
+
+`generateNominationInvoiceXml` (in `functions.utils.ts`) builds the `rEnviEventoDe` SOAP envelope
+with an `rGEveNom` event that attaches receptor data to an already-issued document (by CDC). It
+follows the `xml2js.Builder` pattern above and returns already-normalized, **unsigned** XML (so
+`SifenPersistence.nominationInvoice` does not call `normalizeXML` again).
+
+- `validateNominationInvoice` runs first and throws descriptive `Error`s (CDC = 44 digits,
+  motivo 5–500 chars, razón social 4–255, B2B/B2C/B2F ⇄ contribuyente/país consistency, required
+  fields per receptor type). Keep new rules there, next to the SIFEN error codes they cite (4475, 4476).
+- Like `Documento`, lookups use `.find(...)!` on `PAISES`, `TIPOS_DOCUMENTOS`, `DEPARTAMENTOS`,
+  `DISTRICTOS`, `CIUDADES`, so an unknown code throws.
+- `NominationInvoiceDto` extends `GenerateIdDto`; `id` is used both as `dId` and as the `Id` of `rEve`.
+  The district field is spelled `idDistricto` (sic) — don't "fix" it without a breaking-change decision.
+- In B2F (`idTipoOperacion = 4`) departamento/distrito/ciudad are intentionally omitted, mirroring `gDatRec` in `Documento`.
 
 ### `Documento` (full electronic document generation)
 
@@ -100,7 +122,10 @@ Técnico. It's invoked via `SifenService.generateDocument()` →
 
 `src/shared/functions/functions.utils.ts` — not part of the public API, but central to every
 persistence method: SOAP envelope builders (`generateConsultRucXml`, etc.), `normalizeXML`,
-`readDigitalSign` (node-forge `.p12`/`.pfx` parsing), `generateQr` (parses signed XML with
+`generateNominationInvoiceXml` (see above), `signXml` (XMLDSig with `xml-crypto`: enveloped-signature +
+exc-c14n, SHA-256 digest, RSA-SHA256, `Signature` inserted right after the node matched by `tag`),
+`readDigitalSign` (node-forge `.p12`/`.pfx` parsing; when the bag holds several certs it picks the one
+whose RSA modulus matches the private key), `generateQr` (parses signed XML with
 `xml2js`, must find `rDE > Signature` or it throws, builds the QR link, hashes with
 `crypto-js/sha256`, re-embeds into `gCamFuFD > dCarQR`), and digit-verification helpers
 (`calculateDigitVerification` / `calcularDigitoVerificador` — two near-duplicate implementations
