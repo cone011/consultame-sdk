@@ -7,6 +7,7 @@ import {
   ConsultRucUseCase,
   GenerateDocumentUseCase,
   GenerateQrUseCase,
+  NominationInvoiceUseCase,
   ObtainDigitalSignUseCase,
   SignedXmlUseCase,
 } from "../../domain/useCases";
@@ -17,6 +18,7 @@ import {
   ConsultRucDto,
   DigitalSignDto,
   GenerationQrDto,
+  NominationInvoiceDto,
 } from "../dtos";
 
 export class SifenService {
@@ -27,6 +29,7 @@ export class SifenService {
   private readonly generateQrUseCase: GenerateQrUseCase;
   private readonly generateDocumentUseCase: GenerateDocumentUseCase;
   private readonly signedXmlUseCase: SignedXmlUseCase;
+  private readonly nominationInvoiceUseCase: NominationInvoiceUseCase;
   private readonly sifenRepository: SifenRepository;
 
   constructor() {
@@ -44,6 +47,9 @@ export class SifenService {
     );
     this.signedXmlUseCase = new SignedXmlUseCase(this.sifenRepository);
     this.generateQrUseCase = new GenerateQrUseCase(this.sifenRepository);
+    this.nominationInvoiceUseCase = new NominationInvoiceUseCase(
+      this.sifenRepository,
+    );
   }
 
   consultRuc(consultRucDto: ConsultRucDto) {
@@ -59,6 +65,11 @@ export class SifenService {
   consultDocument(consultDocumentDto: ConsultDocumentDto) {
     const invoice = this.consultDocumentUseCase.execute(consultDocumentDto);
     return invoice;
+  }
+
+  nominationInvoice(nominationInvoiceDto: NominationInvoiceDto) {
+    const xml = this.nominationInvoiceUseCase.execute(nominationInvoiceDto);
+    return xml;
   }
 
   obtainDigitalSign(digitalSignDto: DigitalSignDto) {

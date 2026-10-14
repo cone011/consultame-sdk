@@ -3,3 +3,4 @@ export { ConsultRucDto } from "./consultRuc.dto";
 export { ConsultBatchDto } from "./consultBatch.dto";
 export { DigitalSignDto } from "./digitalSign.dto";
 export { GenerationQrDto } from "./generationQr.dto";
+export { NominationInvoiceDto } from "./nominationInvoice.dto";
