@@ -12,8 +12,8 @@ files, signs XML (XMLDSig via `xml-crypto`) and generates the QR code embedded i
 electronic document. The consuming application is responsible for sending to SIFEN.
 
 Public `SifenService` methods: `consultRuc`, `consultDocument`, `consultBatch`,
-`obtainDigitalSign`, `generateDocument`, `signedXml` (async), `generateQr` (async) and
-`nominationInvoice`.
+`obtainDigitalSign`, `generateDocument`, `signedXml` (async), `generateQr` (async),
+`nominationInvoice`, `generateBatch` and `cancelInvoice`.
 
 The full public API, DTOs, error cases and the exact QR-generation algorithm are documented in
 `README.md` (in Spanish) — read it before changing any of them, since their wire formats must
@@ -60,10 +60,15 @@ into shared utility functions/classes to actually build the XML.
 `SifenService` is instantiated with no arguments and wires up its own use cases and
 `SifenPersistence` internally — there is no DI container.
 
-Two operations declared on `SifenRepository`/`SifenPersistence` (`cancelationInvoice`,
-`invalidationInvoice`) are stubs that throw `Method not implemented` and are not yet exposed on
-`SifenService`. Their DTOs (`cancelDocument.dto.ts`, `invalidationInvoice.dto.ts`) are not in the
-`dtos/index.ts` barrel and are imported by path.
+One operation declared on `SifenRepository`/`SifenPersistence` (`invalidationInvoice`) is still a
+stub that throws `Method not implemented` and is not exposed on `SifenService`. Its DTO
+(`invalidationInvoice.dto.ts`) is not in the `dtos/index.ts` barrel and is imported by path.
+
+Naming quirk: the cancel operation is `SifenService.cancelInvoice`, but the port/adapter method is
+`cancelationInvoice`, the use case is `CancelDocumentUseCase` (file `cancelDocument.useCase.ts`,
+**not** exported from `domain/useCases/index.ts` — imported by path in `sifen.service.ts`) and the
+DTO is `CancelInvoiceDto` (file `cancelDocument.dto.ts`, exported from the barrel). Don't rename
+without a breaking-change decision.
 
 ### XML generation pattern
 
@@ -72,7 +77,9 @@ is: build up a plain JS object mirroring the target XML shape (attributes go und
 text content under `_`), then serialize it once with `xml2js.Builder().buildObject(...)`. Simple
 one-off SOAP envelopes (`consultRuc`/`consultDocument`/`consultBatch`) are still built as raw
 template strings in `functions.utils.ts` and then passed through `normalizeXML` to collapse them
-to a single line (required before signing).
+to a single line (required before signing). `generateSendBatchXml` (`generateBatch`) is also a raw
+template string, but `SifenPersistence.generateBatch` does **not** normalize it and `dto.xml` is
+inserted verbatim into `<xDE>` (no validation, compression or encoding).
 
 ### Nomination event (`nominationInvoice`)
 
@@ -89,6 +96,17 @@ follows the `xml2js.Builder` pattern above and returns already-normalized, **uns
 - `NominationInvoiceDto` extends `GenerateIdDto`; `id` is used both as `dId` and as the `Id` of `rEve`.
   The district field is spelled `idDistricto` (sic) — don't "fix" it without a breaking-change decision.
 - In B2F (`idTipoOperacion = 4`) departamento/distrito/ciudad are intentionally omitted, mirroring `gDatRec` in `Documento`.
+
+### Cancel event (`cancelInvoice`)
+
+`generateCancelInvoiceXml` (in `functions.utils.ts`) builds the `rEnviEventoDe` envelope with an
+`rGeVeCan` event (`Id` = CDC, `mOtEve` = motivo) via the `xml2js.Builder` pattern. The inner
+`dEvReg` event is normalized, but the outer SOAP template keeps its line breaks. Output is
+**unsigned**; `dFecFirma` is the current time and `dVerFor` is `150`.
+
+Known gaps (not yet decided — don't silently "fix"): there is no `validateXxx` step like
+`validateNominationInvoice` (CDC length / motivo length are not checked), and `rEve`'s `Id`
+attribute is hardcoded to `1` instead of `dto.id` (`id` is only used as `dId`).
 
 ### `Documento` (full electronic document generation)
 
@@ -122,7 +140,7 @@ Técnico. It's invoked via `SifenService.generateDocument()` →
 
 `src/shared/functions/functions.utils.ts` — not part of the public API, but central to every
 persistence method: SOAP envelope builders (`generateConsultRucXml`, etc.), `normalizeXML`,
-`generateNominationInvoiceXml` (see above), `signXml` (XMLDSig with `xml-crypto`: enveloped-signature +
+`generateNominationInvoiceXml` and `generateCancelInvoiceXml` (see above), `generateSendBatchXml`, `signXml` (XMLDSig with `xml-crypto`: enveloped-signature +
 exc-c14n, SHA-256 digest, RSA-SHA256, `Signature` inserted right after the node matched by `tag`),
 `readDigitalSign` (node-forge `.p12`/`.pfx` parsing; when the bag holds several certs it picks the one
 whose RSA modulus matches the private key), `generateQr` (parses signed XML with

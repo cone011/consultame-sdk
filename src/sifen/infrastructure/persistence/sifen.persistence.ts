@@ -11,6 +11,7 @@ import {
   generateQr,
   signXml,
   generateSendBatchXml,
+  generateCancelInvoiceXml,
 } from "../../../shared/functions/functions.utils";
 import {
   ConsultRucDto,
@@ -51,7 +52,7 @@ export class SifenPersistence implements SifenRepository {
   }
 
   cancelationInvoice(cancelInvoiceDto: CancelInvoiceDto): string {
-    throw new Error("Method not implemented.");
+    return generateCancelInvoiceXml(cancelInvoiceDto);
   }
 
   invalidationInvoice(invalidationInvoiceDto: InvalidationInvoiceDto): string {

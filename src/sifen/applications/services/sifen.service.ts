@@ -12,8 +12,10 @@ import {
   ObtainDigitalSignUseCase,
   SignedXmlUseCase,
 } from "../../domain/useCases";
+import { CancelDocumentUseCase } from "../../domain/useCases/cancelDocument.useCase";
 import { SifenPersistence } from "../../infrastructure/persistence/sifen.persistence";
 import {
+  CancelInvoiceDto,
   ConsultBatchDto,
   ConsultDocumentDto,
   ConsultRucDto,
@@ -33,6 +35,7 @@ export class SifenService {
   private readonly signedXmlUseCase: SignedXmlUseCase;
   private readonly nominationInvoiceUseCase: NominationInvoiceUseCase;
   private readonly generateBatchUseCase: GenerateBatchUseCase;
+  private readonly cancelDocumentUseCase: CancelDocumentUseCase;
   private readonly sifenRepository: SifenRepository;
 
   constructor() {
@@ -54,6 +57,9 @@ export class SifenService {
       this.sifenRepository,
     );
     this.generateBatchUseCase = new GenerateBatchUseCase(this.sifenRepository);
+    this.cancelDocumentUseCase = new CancelDocumentUseCase(
+      this.sifenRepository,
+    );
   }
 
   consultRuc(consultRucDto: ConsultRucDto) {
@@ -120,6 +126,12 @@ export class SifenService {
 
   generateBatch(generateBatchDto: GenerateBatchDto) {
     const xml = this.generateBatchUseCase.execute(generateBatchDto);
+    return xml;
+  }
+
+  cancelInvoice(cancelInvocieDto: CancelInvoiceDto) {
+    const xml = this.cancelDocumentUseCase.execute(cancelInvocieDto);
+
     return xml;
   }
 }
