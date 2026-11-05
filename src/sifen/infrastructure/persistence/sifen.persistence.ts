@@ -10,6 +10,7 @@ import {
   normalizeXML,
   generateQr,
   signXml,
+  generateSendBatchXml,
 } from "../../../shared/functions/functions.utils";
 import {
   ConsultRucDto,
@@ -18,6 +19,7 @@ import {
   DigitalSignDto,
   GenerationQrDto,
   NominationInvoiceDto,
+  GenerateBatchDto,
 } from "../../applications/dtos";
 import { CancelInvoiceDto } from "../../applications/dtos/cancelDocument.dto";
 import { InvalidationInvoiceDto } from "../../applications/dtos/invalidationInvoice.dto";
@@ -120,6 +122,14 @@ export class SifenPersistence implements SifenRepository {
       return xmlSigned;
     } catch (error) {
       console.log(error);
+      throw error;
+    }
+  }
+
+  generateBatch(generateBatchDto: GenerateBatchDto): string {
+    try {
+      return generateSendBatchXml(generateBatchDto);
+    } catch (error) {
       throw error;
     }
   }

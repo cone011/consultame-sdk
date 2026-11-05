@@ -6,3 +6,4 @@ export { GenerateQrUseCase } from "./generateQr.useCase";
 export { GenerateDocumentUseCase } from "./generateDocument.useCase";
 export { SignedXmlUseCase } from "./signedXml.useCase";
 export { NominationInvoiceUseCase } from "./nominationInvoice.useCase";
+export { GenerateBatchUseCase } from "./generateBatch.useCase";

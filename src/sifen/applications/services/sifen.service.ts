@@ -5,6 +5,7 @@ import {
   ConsultBatchUseCase,
   ConsultDocumentUseCase,
   ConsultRucUseCase,
+  GenerateBatchUseCase,
   GenerateDocumentUseCase,
   GenerateQrUseCase,
   NominationInvoiceUseCase,
@@ -17,6 +18,7 @@ import {
   ConsultDocumentDto,
   ConsultRucDto,
   DigitalSignDto,
+  GenerateBatchDto,
   GenerationQrDto,
   NominationInvoiceDto,
 } from "../dtos";
@@ -30,6 +32,7 @@ export class SifenService {
   private readonly generateDocumentUseCase: GenerateDocumentUseCase;
   private readonly signedXmlUseCase: SignedXmlUseCase;
   private readonly nominationInvoiceUseCase: NominationInvoiceUseCase;
+  private readonly generateBatchUseCase: GenerateBatchUseCase;
   private readonly sifenRepository: SifenRepository;
 
   constructor() {
@@ -50,6 +53,7 @@ export class SifenService {
     this.nominationInvoiceUseCase = new NominationInvoiceUseCase(
       this.sifenRepository,
     );
+    this.generateBatchUseCase = new GenerateBatchUseCase(this.sifenRepository);
   }
 
   consultRuc(consultRucDto: ConsultRucDto) {
@@ -112,5 +116,10 @@ export class SifenService {
     } catch (error) {
       throw error;
     }
+  }
+
+  generateBatch(generateBatchDto: GenerateBatchDto) {
+    const xml = this.generateBatchUseCase.execute(generateBatchDto);
+    return xml;
   }
 }

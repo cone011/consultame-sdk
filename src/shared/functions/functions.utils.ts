@@ -3,6 +3,7 @@ import {
   ConsultDocumentDto,
   ConsultRucDto,
   DigitalSignDto,
+  GenerateBatchDto,
   GenerationQrDto,
   NominationInvoiceDto,
 } from "../../sifen/applications/dtos";
@@ -116,6 +117,21 @@ export const generateConsultBatchXml = (
                       </rEnviConsLoteDe>\n\
                   </env:Body>\n\
             </env:Envelope>\n`;
+};
+
+export const generateSendBatchXml = (
+  generateBatchDto: GenerateBatchDto,
+): string => {
+  return `<?xml version="1.0" encoding="UTF-8"?>\n\
+    <env:Envelope xmlns:env="http://www.w3.org/2003/05/soap-envelope">\n\
+        <env:Header/>\n\
+        <env:Body>\n\
+            <rEnvioLote xmlns="http://ekuatia.set.gov.py/sifen/xsd">\n\
+                <dId>${generateBatchDto.id}</dId>\n\
+                <xDE>${generateBatchDto.xml}</xDE>\n\
+            </rEnvioLote>\n\
+        </env:Body>\n\
+    </env:Envelope>\n`;
 };
 
 const validateNominationInvoice = (dto: NominationInvoiceDto): void => {

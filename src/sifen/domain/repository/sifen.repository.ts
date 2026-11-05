@@ -5,6 +5,7 @@ import {
   ConsultDocumentDto,
   ConsultRucDto,
   DigitalSignDto,
+  GenerateBatchDto,
   GenerationQrDto,
   NominationInvoiceDto,
 } from "../../applications/dtos";
@@ -23,6 +24,7 @@ export interface SifenRepository {
   generateDocument(
     generateDocumentoElectronicoDto: GenerateDocumentoElectronicoDto,
   ): string;
+  generateBatch(generateBatchDto: GenerateBatchDto): string;
   signedXml(
     xml: string,
     tag: string,
