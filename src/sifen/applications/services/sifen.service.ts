@@ -8,6 +8,7 @@ import {
   GenerateBatchUseCase,
   GenerateDocumentUseCase,
   GenerateQrUseCase,
+  InvalidationInvoiceUseCase,
   NominationInvoiceUseCase,
   ObtainDigitalSignUseCase,
   SignedXmlUseCase,
@@ -22,6 +23,7 @@ import {
   DigitalSignDto,
   GenerateBatchDto,
   GenerationQrDto,
+  InvalidationInvoiceDto,
   NominationInvoiceDto,
 } from "../dtos";
 
@@ -36,6 +38,7 @@ export class SifenService {
   private readonly nominationInvoiceUseCase: NominationInvoiceUseCase;
   private readonly generateBatchUseCase: GenerateBatchUseCase;
   private readonly cancelDocumentUseCase: CancelDocumentUseCase;
+  private readonly invalidationInvoiceUseCase: InvalidationInvoiceUseCase;
   private readonly sifenRepository: SifenRepository;
 
   constructor() {
@@ -58,6 +61,9 @@ export class SifenService {
     );
     this.generateBatchUseCase = new GenerateBatchUseCase(this.sifenRepository);
     this.cancelDocumentUseCase = new CancelDocumentUseCase(
+      this.sifenRepository,
+    );
+    this.invalidationInvoiceUseCase = new InvalidationInvoiceUseCase(
       this.sifenRepository,
     );
   }
@@ -131,6 +137,12 @@ export class SifenService {
 
   cancelInvoice(cancelInvocieDto: CancelInvoiceDto) {
     const xml = this.cancelDocumentUseCase.execute(cancelInvocieDto);
+
+    return xml;
+  }
+
+  invalidationInvoice(invalidationInvoiceDto: InvalidationInvoiceDto) {
+    const xml = this.invalidationInvoiceUseCase.execute(invalidationInvoiceDto);
 
     return xml;
   }

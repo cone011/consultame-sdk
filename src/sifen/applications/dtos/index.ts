@@ -6,3 +6,4 @@ export { GenerationQrDto } from "./generationQr.dto";
 export { NominationInvoiceDto } from "./nominationInvoice.dto";
 export { GenerateBatchDto } from "./generateBatch.dto";
 export { CancelInvoiceDto } from "./cancelDocument.dto";
+export { InvalidationInvoiceDto } from "./invalidationInvoice.dto";

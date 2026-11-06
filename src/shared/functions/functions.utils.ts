@@ -6,6 +6,7 @@ import {
   DigitalSignDto,
   GenerateBatchDto,
   GenerationQrDto,
+  InvalidationInvoiceDto,
   NominationInvoiceDto,
 } from "../../sifen/applications/dtos";
 import { readFileSync } from "fs";
@@ -682,6 +683,66 @@ export const generateCancelInvoiceXml = (
       <env:Body>\n\
           <rEnviEventoDe xmlns="http://ekuatia.set.gov.py/sifen/xsd">\n\
             <dId>${cancelInvocieDto.id}</dId>\n\
+            <dEvReg>${xml}</dEvReg>\n\
+          </rEnviEventoDe>\n\
+      </env:Body>\n\
+  </env:Envelope>\n`;
+};
+
+export const generateInvalidationInvoiceXml = (
+  invalidationInvoiceDto: InvalidationInvoiceDto,
+) => {
+  const json: any = {};
+
+  json.gGroupGesEve = {};
+  json.gGroupGesEve.rGesEve = {};
+  json.gGroupGesEve.$ = {};
+  json.gGroupGesEve.$["xmlns:xsi"] =
+    "http://www.w3.org/2001/XMLSchema-instance";
+  json.gGroupGesEve.$["xsi:schemaLocation"] =
+    "http://ekuatia.set.gov.py/sifen/xsd siRecepEvento_v150.xsd";
+
+  json.gGroupGesEve.rGesEve.rEve = {};
+
+  json.gGroupGesEve.rGesEve.rEve.$ = {};
+  json.gGroupGesEve.rGesEve.rEve.$.Id = 1;
+  json.gGroupGesEve.rGesEve.rEve.dFecFirma = convertToFormatDateSET(new Date());
+  json.gGroupGesEve.rGesEve.rEve.dVerFor = 150;
+  json.gGroupGesEve.rGesEve.rEve.gGroupTiEvt = {};
+
+  json.gGroupGesEve.rGesEve.rEve.gGroupTiEvt.rGeVeInu = {
+    dNumTim: leftZero(invalidationInvoiceDto.timbrado, 8),
+    dEst: leftZero(invalidationInvoiceDto.establecimiento, 3),
+    dPunExp: leftZero(invalidationInvoiceDto.puntoExpedicion, 3),
+    dNumIn: leftZero(invalidationInvoiceDto.desde, 7),
+    dNumFin: leftZero(invalidationInvoiceDto.hasta, 7),
+    iTiDE: invalidationInvoiceDto.tipoDocumento,
+    mOtEve: invalidationInvoiceDto.motivo.trim(),
+  };
+
+  const builder = new xml2js.Builder({
+    xmldec: {
+      version: "1.0",
+      encoding: "UTF-8",
+      standalone: false,
+    },
+  });
+
+  let xml = builder.buildObject(json);
+
+  xml = normalizeXML(xml);
+
+  xml = xml.replace(
+    '<?xml version="1.0" encoding="UTF-8" standalone="no"?>',
+    "",
+  );
+
+  return `<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+  <env:Envelope xmlns:env="http://www.w3.org/2003/05/soap-envelope">\n\
+      <env:Header/>\n\
+      <env:Body>\n\
+          <rEnviEventoDe xmlns="http://ekuatia.set.gov.py/sifen/xsd">\n\
+            <dId>${invalidationInvoiceDto.id}</dId>\n\
             <dEvReg>${xml}</dEvReg>\n\
           </rEnviEventoDe>\n\
       </env:Body>\n\

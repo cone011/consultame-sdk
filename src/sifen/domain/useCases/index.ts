@@ -7,3 +7,4 @@ export { GenerateDocumentUseCase } from "./generateDocument.useCase";
 export { SignedXmlUseCase } from "./signedXml.useCase";
 export { NominationInvoiceUseCase } from "./nominationInvoice.useCase";
 export { GenerateBatchUseCase } from "./generateBatch.useCase";
+export { InvalidationInvoiceUseCase } from "./invalidationInvoice.useCase";
