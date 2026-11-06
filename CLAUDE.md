@@ -7,13 +7,13 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 `consultame-sdk` is a TypeScript library that builds the SOAP/XML envelopes and cryptographic
 inputs needed to integrate with **SIFEN** (Sistema Integrado de Facturación Electrónica Nacional
 de Paraguay). It does **not** perform HTTP requests to SIFEN — it builds XML (consult envelopes,
-the full Documento Electrónico, the nomination event), extracts certs/keys from `.p12`/`.pfx`
+the full Documento Electrónico, the nomination, cancel and invalidation events), extracts certs/keys from `.p12`/`.pfx`
 files, signs XML (XMLDSig via `xml-crypto`) and generates the QR code embedded in a *signed*
 electronic document. The consuming application is responsible for sending to SIFEN.
 
 Public `SifenService` methods: `consultRuc`, `consultDocument`, `consultBatch`,
 `obtainDigitalSign`, `generateDocument`, `signedXml` (async), `generateQr` (async),
-`nominationInvoice`, `generateBatch` and `cancelInvoice`.
+`nominationInvoice`, `generateBatch`, `cancelInvoice` and `invalidationInvoice`.
 
 The full public API, DTOs, error cases and the exact QR-generation algorithm are documented in
 `README.md` (in Spanish) — read it before changing any of them, since their wire formats must
@@ -60,9 +60,9 @@ into shared utility functions/classes to actually build the XML.
 `SifenService` is instantiated with no arguments and wires up its own use cases and
 `SifenPersistence` internally — there is no DI container.
 
-One operation declared on `SifenRepository`/`SifenPersistence` (`invalidationInvoice`) is still a
-stub that throws `Method not implemented` and is not exposed on `SifenService`. Its DTO
-(`invalidationInvoice.dto.ts`) is not in the `dtos/index.ts` barrel and is imported by path.
+All operations declared on `SifenRepository` are implemented and exposed on `SifenService` — there
+are no stubs left. (`invalidationInvoice` used to be one; it is now fully wired, and both its
+use case and DTO are exported from their barrels.)
 
 Naming quirk: the cancel operation is `SifenService.cancelInvoice`, but the port/adapter method is
 `cancelationInvoice`, the use case is `CancelDocumentUseCase` (file `cancelDocument.useCase.ts`,
@@ -108,6 +108,25 @@ Known gaps (not yet decided — don't silently "fix"): there is no `validateXxx`
 `validateNominationInvoice` (CDC length / motivo length are not checked), and `rEve`'s `Id`
 attribute is hardcoded to `1` instead of `dto.id` (`id` is only used as `dId`).
 
+### Invalidation event (`invalidationInvoice`)
+
+`generateInvalidationInvoiceXml` (in `functions.utils.ts`) is a near-copy of
+`generateCancelInvoiceXml`: same `rEnviEventoDe` envelope, same `gGroupGesEve > rGesEve > rEve`
+skeleton, but the event is `rGeVeInu` — it invalidates a **range** of document numbers (not one CDC)
+that were never issued. Fields: `dNumTim` (timbrado, left-padded to 8), `dEst` (3), `dPunExp` (3),
+`dNumIn` / `dNumFin` (`desde` / `hasta`, 7), `iTiDE` (`tipoDocumento`) and `mOtEve` (`motivo`, trimmed).
+Padding uses `leftZero`. Output is **unsigned**, the inner `dEvReg` is normalized while the outer SOAP
+template keeps its line breaks; `dFecFirma` is the current time and `dVerFor` is `150`.
+
+Flow: `SifenService.invalidationInvoice` → `InvalidationInvoiceUseCase` (exported from the barrel) →
+`SifenRepository.invalidationInvoice` → `SifenPersistence.invalidationInvoice` (try/catch that logs and
+rethrows). Unlike the cancel event, the port/adapter name matches the service method.
+
+Known gaps (same as cancel — not yet decided, don't silently "fix"): no `validateXxx` step (range
+`desde <= hasta`, motivo length 5–500, valid `tipoDocumento` are not checked) and `rEve`'s `Id` attribute
+is hardcoded to `1` instead of `dto.id` (`id` is only used as `dId`). `timbrado` is a `string` while the
+other numeric fields are `number`.
+
 ### `Documento` (full electronic document generation)
 
 `src/shared/clases/documento.ts` (`Documento` class) builds the complete Documento Electrónico
@@ -140,7 +159,7 @@ Técnico. It's invoked via `SifenService.generateDocument()` →
 
 `src/shared/functions/functions.utils.ts` — not part of the public API, but central to every
 persistence method: SOAP envelope builders (`generateConsultRucXml`, etc.), `normalizeXML`,
-`generateNominationInvoiceXml` and `generateCancelInvoiceXml` (see above), `generateSendBatchXml`, `signXml` (XMLDSig with `xml-crypto`: enveloped-signature +
+`generateNominationInvoiceXml`, `generateCancelInvoiceXml` and `generateInvalidationInvoiceXml` (see above), `generateSendBatchXml`, `signXml` (XMLDSig with `xml-crypto`: enveloped-signature +
 exc-c14n, SHA-256 digest, RSA-SHA256, `Signature` inserted right after the node matched by `tag`),
 `readDigitalSign` (node-forge `.p12`/`.pfx` parsing; when the bag holds several certs it picks the one
 whose RSA modulus matches the private key), `generateQr` (parses signed XML with

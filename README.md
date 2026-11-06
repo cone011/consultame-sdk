@@ -6,7 +6,8 @@ Nacional de Paraguay – SET).
 
 La librería **no** hace las peticiones HTTP al web service de SIFEN: su responsabilidad es
 **construir los sobres XML** (consulta de RUC, consulta de lote, consulta de documento,
-envío de lote, y los eventos de nominación y cancelación de un documento ya emitido),
+envío de lote, los eventos de nominación y cancelación de un documento ya emitido, y el evento
+de inutilización de un rango de numeración),
 **extraer el certificado y la llave privada** desde un archivo de firma digital `.p12`/`.pfx`,
 **firmar digitalmente (XMLDSig)** el Documento Electrónico generado y **generar el código QR**
 que se incrusta en el documento electrónico ya firmado.
@@ -29,6 +30,7 @@ Con esa salida, la aplicación consumidora envía los mensajes por su cuenta.
   - [`nominationInvoice`](#nominationinvoicenominationinvoicedto)
   - [`generateBatch`](#generatebatchgeneratebatchdto)
   - [`cancelInvoice`](#cancelinvoicecancelinvoicedto)
+  - [`invalidationInvoice`](#invalidationinvoiceinvalidationinvoicedto)
 - [DTOs (contratos de entrada)](#dtos-contratos-de-entrada)
 - [Funciones utilitarias internas](#funciones-utilitarias-internas)
 - [Arquitectura del proyecto](#arquitectura-del-proyecto)
@@ -200,6 +202,18 @@ const xmlCancelacion = sifen.cancelInvoice({
   id: 6,
   cdc: "01800123456001001000000012023052212345678901",
   motivo: "Error en los datos de la operación",
+});
+
+// 11) Inutilizar un rango de numeración no utilizado (evento de inutilización, sin firmar)
+const xmlInutilizacion = sifen.invalidationInvoice({
+  id: 7,
+  timbrado: "12558651",
+  establecimiento: 1,
+  puntoExpedicion: 1,
+  desde: 10,
+  hasta: 15,
+  tipoDocumento: 1, // 1 = Factura Electrónica
+  motivo: "Numeración salteada por error de sistema",
 });
 ```
 
@@ -897,6 +911,90 @@ const xml = sifen.cancelInvoice({
 
 ---
 
+### `invalidationInvoice(invalidationInvoiceDto)`
+
+Genera el sobre SOAP `rEnviEventoDe` con el **evento de inutilización** (`rGeVeInu`) de un
+**rango de numeración** (`desde`–`hasta`) de un timbrado/establecimiento/punto de expedición que
+no llegó a utilizarse. A diferencia de [`cancelInvoice`](#cancelinvoicecancelinvoicedto), que
+opera sobre un documento ya emitido identificado por su CDC, aquí no hay CDC: se identifica el
+rango por sus componentes de numeración.
+
+> ⚠️ El XML devuelto **no está firmado**: la aplicación consumidora debe firmar el evento y
+> enviarlo a SIFEN por su cuenta.
+
+| Parámetro         | Tipo     | Descripción                                                              |
+| ----------------- | -------- | ------------------------------------------------------------------------ |
+| `id`              | `number` | Identificador de la petición (`dId`).                                    |
+| `timbrado`        | `string` | Número de timbrado (`dNumTim`), se completa con ceros a la izquierda hasta 8 dígitos. |
+| `establecimiento` | `number` | Código de establecimiento (`dEst`), 3 dígitos con ceros a la izquierda.  |
+| `puntoExpedicion` | `number` | Punto de expedición (`dPunExp`), 3 dígitos con ceros a la izquierda.     |
+| `desde`           | `number` | Primer número del rango a inutilizar (`dNumIn`), 7 dígitos.              |
+| `hasta`           | `number` | Último número del rango a inutilizar (`dNumFin`), 7 dígitos.             |
+| `tipoDocumento`   | `number` | Tipo de documento electrónico (`iTiDE`) según el Manual Técnico (p. ej. 1 = Factura, 4 = Autofactura, 5/6 = Nota de Crédito/Débito, 7 = Remisión). No se valida. |
+| `motivo`          | `string` | Motivo de la inutilización (`mOtEve`); se aplica `trim()`.               |
+
+**Retorna:** `string` — XML SOAP con `dFecFirma` tomado de la fecha/hora actual y `dVerFor` = `150`.
+El evento interno (`dEvReg`) va normalizado en una sola línea, pero el sobre externo conserva los
+saltos de línea de la plantilla.
+
+> Igual que [`cancelInvoice`](#cancelinvoicecancelinvoicedto), este método **no valida el DTO**
+> (por ejemplo, que `desde <= hasta`, el largo del motivo o que `tipoDocumento` sea un código
+> válido) y el atributo `Id` de `rEve` se emite con valor fijo `1`; `id` solo se usa como `dId`.
+
+```ts
+const xml = sifen.invalidationInvoice({
+  id: 7,
+  timbrado: "12558651",
+  establecimiento: 1,
+  puntoExpedicion: 1,
+  desde: 10,
+  hasta: 15,
+  tipoDocumento: 1,
+  motivo: "Numeración salteada por error de sistema",
+});
+```
+
+<details>
+<summary>Ejemplo de salida (formateada para lectura)</summary>
+
+```xml
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<env:Envelope xmlns:env="http://www.w3.org/2003/05/soap-envelope">
+  <env:Header/>
+  <env:Body>
+    <rEnviEventoDe xmlns="http://ekuatia.set.gov.py/sifen/xsd">
+      <dId>7</dId>
+      <dEvReg>
+        <gGroupGesEve xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                      xsi:schemaLocation="http://ekuatia.set.gov.py/sifen/xsd siRecepEvento_v150.xsd">
+          <rGesEve>
+            <rEve Id="1">
+              <dFecFirma>2026-11-06T09:15:00</dFecFirma>
+              <dVerFor>150</dVerFor>
+              <gGroupTiEvt>
+                <rGeVeInu>
+                  <dNumTim>12558651</dNumTim>
+                  <dEst>001</dEst>
+                  <dPunExp>001</dPunExp>
+                  <dNumIn>0000010</dNumIn>
+                  <dNumFin>0000015</dNumFin>
+                  <iTiDE>1</iTiDE>
+                  <mOtEve>Numeración salteada por error de sistema</mOtEve>
+                </rGeVeInu>
+              </gGroupTiEvt>
+            </rEve>
+          </rGesEve>
+        </gGroupGesEve>
+      </dEvReg>
+    </rEnviEventoDe>
+  </env:Body>
+</env:Envelope>
+```
+
+</details>
+
+---
+
 ## DTOs (contratos de entrada)
 
 Todos los DTOs de consulta extienden `GenerateIdDto`, que aporta el campo `id`.
@@ -950,6 +1048,16 @@ interface CancelInvoiceDto extends GenerateIdDto {
   cdc: string; // CDC del documento a cancelar
   motivo: string; // motivo de la cancelación
 }
+
+interface InvalidationInvoiceDto extends GenerateIdDto {
+  timbrado: string; // se completa a 8 dígitos
+  establecimiento: number; // se completa a 3 dígitos
+  puntoExpedicion: number; // se completa a 3 dígitos
+  desde: number; // primer número del rango (7 dígitos)
+  hasta: number; // último número del rango (7 dígitos)
+  tipoDocumento: number; // iTiDE (código del Manual Técnico)
+  motivo: string; // motivo de la inutilización
+}
 ```
 
 Enums disponibles en [`src/shared/utils/dictionary.utils.ts`](src/shared/utils/dictionary.utils.ts):
@@ -963,21 +1071,6 @@ enum SIFEN_ENVIRONMENT {
 enum LINK_SIFEN {
   TEST = "https://ekuatia.set.gov.py/consultas-test",
   PRODUCCION = "https://ekuatia.set.gov.py/consultas",
-}
-```
-
-DTO ya definido pero **aún sin implementación** en la persistencia (ver
-[roadmap](#estado--roadmap)); se importa por ruta y no está en el barrel `dtos/index.ts`:
-
-```ts
-interface InvalidationInvoiceDto extends GenerateIdDto {
-  timbrado: string;
-  establecimiento: number;
-  puntoExpedicion: number;
-  desde: number;
-  hasta: number;
-  tipoDocumento: number;
-  motivo: string;
 }
 ```
 
@@ -1007,6 +1100,8 @@ No forman parte de la API pública, pero es útil conocerlas:
 | `generateNominationInvoiceXml` | Valida el `NominationInvoiceDto` y arma el sobre `rEnviEventoDe` del evento de nominación con `xml2js.Builder`, ya normalizado. |
 | `generateSendBatchXml`       | Arma el sobre `rEnvioLote` con el contenido recibido dentro de `<xDE>` (sin normalizar).      |
 | `generateCancelInvoiceXml`   | Arma el sobre `rEnviEventoDe` del evento de cancelación (`rGeVeCan`) con `xml2js.Builder`; evento interno normalizado, sin firmar. |
+| `generateInvalidationInvoiceXml` | Arma el sobre `rEnviEventoDe` del evento de inutilización (`rGeVeInu`) con `xml2js.Builder`, completando con ceros timbrado/establecimiento/punto/rango (`leftZero`); evento interno normalizado, sin firmar. |
+| `leftZero`                   | Completa con ceros a la izquierda hasta el largo indicado (usada por `Documento` y por el evento de inutilización). |
 | `convertToFormatDateSET`     | Formatea una `Date` como fecha/hora SIFEN (usada para `dFecFirma` de los eventos).            |
 | `normalizeXML`               | Colapsa el XML a una sola línea: elimina saltos, tabulaciones y espacios entre etiquetas.     |
 | `readDigitalSign`            | Lee el `.p12` con `node-forge` y extrae certificado + llave privada en PEM, emparejando el certificado correcto por módulo RSA cuando hay varios. |
@@ -1078,6 +1173,8 @@ delegando en `generateNominationInvoiceXml`, que valida el DTO y arma el evento 
 `cancelInvoice` (`CancelDocumentUseCase` → `SifenPersistence.cancelationInvoice`, nombre del
 puerto) y `generateBatch` (`GenerateBatchUseCase` → `SifenPersistence.generateBatch`) siguen el
 mismo flujo, delegando en `generateCancelInvoiceXml` y `generateSendBatchXml` respectivamente.
+`invalidationInvoice` (`InvalidationInvoiceUseCase` → `SifenPersistence.invalidationInvoice`)
+también, delegando en `generateInvalidationInvoiceXml`.
 
 **Por qué esta separación:**
 
@@ -1143,6 +1240,7 @@ consultame-sdk/
 │       │       ├── nominationInvoice.useCase.ts
 │       │       ├── generateBatch.useCase.ts
 │       │       ├── cancelDocument.useCase.ts   # (importado por ruta, no está en el barrel)
+│       │       ├── invalidationInvoice.useCase.ts
 │       │       └── signedXml.useCase.ts
 │       │
 │       └── infrastructure/               # Detalles concretos (ADAPTADORES)
@@ -1186,15 +1284,17 @@ Funcionalidades **implementadas**:
 - ✅ Evento de nominación de un documento emitido (`nominationInvoice`)
 - ✅ Sobre de envío de lote (`generateBatch`)
 - ✅ Evento de cancelación de un documento emitido (`cancelInvoice`)
+- ✅ Evento de inutilización de un rango de numeración (`invalidationInvoice`)
 
-Definidas pero **pendientes de implementación** (hoy lanzan `Method not implemented`
-o aún no están expuestas en `SifenService`):
+No quedan operaciones pendientes de implementación en `SifenRepository`.
 
-- ⏳ Inutilización de documentos (`invalidationInvoice` / `InvalidationInvoiceDto`)
+Mejoras pendientes (no cambian la API pública): validación de DTO en `cancelInvoice` e
+`invalidationInvoice` (como la de `nominationInvoice`) y usar `dto.id` como `Id` de `rEve` en lugar
+del valor fijo `1`.
 
 ---
 
 > **Nota:** esta librería genera insumos (XML, credenciales, firma XMLDSig y el QR) para SIFEN,
 > pero no realiza el envío HTTP de los documentos — eso queda a cargo de la aplicación
-> consumidora. Los eventos que devuelven `nominationInvoice` y `cancelInvoice` tampoco vienen firmados. `generateQr` **requiere** que el XML ya venga firmado (con `signedXml` o por
+> consumidora. Los eventos que devuelven `nominationInvoice`, `cancelInvoice` e `invalidationInvoice` tampoco vienen firmados. `generateQr` **requiere** que el XML ya venga firmado (con `signedXml` o por
 > cualquier otro medio), porque toma el `DigestValue` de la firma para calcular el hash del QR.
