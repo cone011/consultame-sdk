@@ -26,6 +26,10 @@ export const TIPOS_DOCUMENTOS = [
     descripcion: "Carnet de residencia",
   },
   {
+    codigo: 5,
+    descripcion: "Innominado",
+  },
+  {
     codigo: 9,
     descripcion: "Otro",
   },
