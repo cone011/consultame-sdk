@@ -60,6 +60,7 @@ import {
   EntregaResultDto,
   FormaPagoDto,
   GenerateDocumentoElectronicoDto,
+  GenerateDocumentoElectronicoResultDto,
   NotaDebitoCreditoDto,
   RemisionDto,
   SalidaDto,
@@ -88,11 +89,11 @@ export class Documento {
    * sección del Documento Electrónico y devuelve el XML final normalizado (listo para firmar).
    *
    * @param datos payload con los datos de la factura a generar
-   * @returns XML del Documento Electrónico, normalizado
+   * @returns XML del Documento Electrónico (normalizado) y el CDC generado
    */
   generateDocumentoElectronico = (
     datos: GenerateDocumentoElectronicoDto,
-  ): string => {
+  ): GenerateDocumentoElectronicoResultDto => {
     const {
       emisor,
       cliente,
@@ -205,7 +206,10 @@ export class Documento {
       });
       const xml = builder.buildObject(this.jsonFactura);
 
-      return normalizeXML(xml); //Para firmar tiene que estar normalizado
+      return {
+        xml: normalizeXML(xml), //Para firmar tiene que estar normalizado
+        cdc: documentoElectronicoId,
+      };
     } catch (err) {
       console.log(err);
       throw err;

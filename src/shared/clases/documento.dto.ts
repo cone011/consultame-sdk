@@ -37,6 +37,15 @@ export interface DocumentoElectronicoIdResultDto {
   codigoSeguridad: string;
 }
 
+/**
+ * Resultado de generar el Documento Electrónico: el XML (sin firmar, normalizado)
+ * y el CDC (44 dígitos) con el que fue generado.
+ */
+export interface GenerateDocumentoElectronicoResultDto {
+  xml: string;
+  cdc: string;
+}
+
 export interface DocumentoElectronicoCabeceraParamsDto {
   documentoElectronicoId: string;
   cdcDigitoVerificador: string;

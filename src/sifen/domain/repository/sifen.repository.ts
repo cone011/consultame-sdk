@@ -1,4 +1,7 @@
-import { GenerateDocumentoElectronicoDto } from "../../../shared/clases/documento.dto";
+import {
+  GenerateDocumentoElectronicoDto,
+  GenerateDocumentoElectronicoResultDto,
+} from "../../../shared/clases/documento.dto";
 import { ResponseDigitalSign } from "../../../shared/dto/responseDigitalSign.dto";
 import {
   ConsultBatchDto,
@@ -23,7 +26,7 @@ export interface SifenRepository {
   generateQr(generationQrDto: GenerationQrDto): Promise<string>;
   generateDocument(
     generateDocumentoElectronicoDto: GenerateDocumentoElectronicoDto,
-  ): string;
+  ): GenerateDocumentoElectronicoResultDto;
   generateBatch(generateBatchDto: GenerateBatchDto): string;
   signedXml(
     xml: string,

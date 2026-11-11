@@ -1,4 +1,7 @@
-import { GenerateDocumentoElectronicoDto } from "../../../shared/clases/documento.dto";
+import {
+  GenerateDocumentoElectronicoDto,
+  GenerateDocumentoElectronicoResultDto,
+} from "../../../shared/clases/documento.dto";
 import { ResponseDigitalSign } from "../../../shared/dto/responseDigitalSign.dto";
 import { SifenRepository } from "../../domain/repository/sifen.repository";
 import {
@@ -106,11 +109,11 @@ export class SifenService {
 
   generateDocument(
     generateDocumentoElectronicoDto: GenerateDocumentoElectronicoDto,
-  ) {
-    const xml = this.generateDocumentUseCase.execute(
+  ): GenerateDocumentoElectronicoResultDto {
+    const { xml, cdc } = this.generateDocumentUseCase.execute(
       generateDocumentoElectronicoDto,
     );
-    return xml;
+    return { xml, cdc };
   }
 
   async signedXml(

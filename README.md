@@ -106,7 +106,7 @@ console.log(firma.certificado); // PEM del certificado
 console.log(firma.llavePrivada); // PEM de la llave privada
 
 // 5) Generar el XML completo de un Documento Electrónico (Factura Electrónica) sin firmar
-const xmlFactura = sifen.generateDocument({
+const { xml: xmlFactura, cdc } = sifen.generateDocument({
   emisor: {
     rucEmisor: "80012345",
     digitoVerificadorEmisor: "6",
@@ -507,8 +507,12 @@ descuentos, anticipos e IVA) y los totales del documento.
 `generateDocumentoElectronicoDto` recibe todos los datos del documento directamente (ver
 estructura abajo).
 
-**Retorna:** `string` — XML del `rDE` normalizado (sin saltos de línea ni tabulaciones), listo
-para firmar.
+**Retorna:** `{ xml: string; cdc: string }`
+
+| Campo | Tipo     | Descripción                                                                                  |
+| ----- | -------- | --------------------------------------------------------------------------------------------- |
+| `xml` | `string` | XML del `rDE` normalizado (sin saltos de línea ni tabulaciones), listo para firmar.            |
+| `cdc` | `string` | Código de Control del documento (44 dígitos) generado e incluido como `Id` del nodo `DE`.      |
 
 #### Estructura de `generateDocumentoElectronicoDto`
 
@@ -546,7 +550,7 @@ inexistente hace que la librería lance un error al no encontrar la descripción
 <summary>Ejemplo completo — Factura Electrónica al contado, un ítem gravado a 10% de IVA</summary>
 
 ```ts
-const xml = sifen.generateDocument({
+const { xml, cdc } = sifen.generateDocument({
   emisor: {
     rucEmisor: "80012345",
     digitoVerificadorEmisor: "6",
@@ -617,7 +621,7 @@ const xml = sifen.generateDocument({
 
 ```ts
 try {
-  const xml = sifen.generateDocument({ ... });
+  const { xml, cdc } = sifen.generateDocument({ ... });
 } catch (error) {
   // datos faltantes según el tipo de documento, o código inexistente en el diccionario
 }
