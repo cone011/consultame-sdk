@@ -495,15 +495,31 @@ export class Documento {
 
     const departamento = DEPARTAMENTOS.find(
       (item) => item.codigo === datos.idDepartamento,
-    )!.descripcion;
+    )?.descripcion;
+    if (!departamento) {
+      throw new Error(
+        `emisor.idDepartamento inválido o ausente: ${datos.idDepartamento}`,
+      );
+    }
 
-    const districto = DISTRICTOS.find(
-      (item) => item.codigo === datos.idDistrito,
-    )!.descripcion;
+    // idDistrito es opcional: si no viene (o es 0) se omiten cDisEmi/dDesDisEmi.
+    // Si viene informado pero no existe en el diccionario, se lanza error.
+    let districto: string | undefined;
+    if (datos.idDistrito) {
+      districto = DISTRICTOS.find(
+        (item) => item.codigo === datos.idDistrito,
+      )?.descripcion;
+      if (!districto) {
+        throw new Error(`emisor.idDistrito inválido: ${datos.idDistrito}`);
+      }
+    }
 
     const ciudad = CIUDADES.find(
       (item) => item.codigo === datos.idCiudad,
-    )!.descripcion;
+    )?.descripcion;
+    if (!ciudad) {
+      throw new Error(`emisor.idCiudad inválido o ausente: ${datos.idCiudad}`);
+    }
 
     this.jsonFactura["rDE"]["DE"]["gDatGralOpe"]["gEmis"] = {};
 
@@ -529,10 +545,10 @@ export class Documento {
     this.jsonFactura["rDE"]["DE"]["gDatGralOpe"]["gEmis"]["dDirEmi"] =
       direccion;
 
-    if (numeroCasa) {
-      this.jsonFactura["rDE"]["DE"]["gDatGralOpe"]["gEmis"]["dNumCas"] =
-        numeroCasa;
-    }
+    // D118 dNumCas es obligatorio: si no hay número de casa se informa 0
+    const numeroCasaStr = String(numeroCasa ?? "").trim();
+    this.jsonFactura["rDE"]["DE"]["gDatGralOpe"]["gEmis"]["dNumCas"] =
+      numeroCasaStr.length > 0 ? numeroCasaStr : "0";
 
     if (direccionPrimera && direccionPrimera.length > 1) {
       this.jsonFactura["rDE"]["DE"]["gDatGralOpe"]["gEmis"]["dCompDir1"] =
@@ -549,10 +565,12 @@ export class Documento {
     this.jsonFactura["rDE"]["DE"]["gDatGralOpe"]["gEmis"]["dDesDepEmi"] =
       departamento;
 
-    this.jsonFactura["rDE"]["DE"]["gDatGralOpe"]["gEmis"]["cDisEmi"] =
-      datos.idDistrito;
-    this.jsonFactura["rDE"]["DE"]["gDatGralOpe"]["gEmis"]["dDesDisEmi"] =
-      districto;
+    if (districto) {
+      this.jsonFactura["rDE"]["DE"]["gDatGralOpe"]["gEmis"]["cDisEmi"] =
+        datos.idDistrito;
+      this.jsonFactura["rDE"]["DE"]["gDatGralOpe"]["gEmis"]["dDesDisEmi"] =
+        districto;
+    }
 
     this.jsonFactura["rDE"]["DE"]["gDatGralOpe"]["gEmis"]["cCiuEmi"] =
       datos.idCiudad;

@@ -546,6 +546,10 @@ Todos los códigos (`idDepartamento`, `idDistrito`, `idCiudad`, `idPais`, `idUni
 [`src/shared/utils/dictionary.utils.ts`](src/shared/utils/dictionary.utils.ts); un código
 inexistente hace que la librería lance un error al no encontrar la descripción asociada.
 
+En el **emisor**, `idDistrito` es opcional: si no se informa (o es `0`) se omiten `cDisEmi` y
+`dDesDisEmi` del XML; si se informa pero no existe en el catálogo, se lanza un error. `numeroCasa`
+del emisor es opcional en el DTO, pero el XML siempre incluye `dNumCas` (con `0` si no se informa).
+
 <details>
 <summary>Ejemplo completo — Factura Electrónica al contado, un ítem gravado a 10% de IVA</summary>
 

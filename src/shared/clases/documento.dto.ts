@@ -106,7 +106,8 @@ export interface EmisorDto {
   direccionPrimera?: string;
   direccionSegunda?: string;
   idDepartamento: number;
-  idDistrito: number;
+  /** opcional: si no se informa se omiten cDisEmi/dDesDisEmi en el XML */
+  idDistrito?: number;
   idCiudad: number;
   telefono: string;
   email?: string;
