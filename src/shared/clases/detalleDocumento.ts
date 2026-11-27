@@ -74,11 +74,11 @@ export class DetalleDocumento {
     idTipoImpuesto: number,
     idTipoDocumento: number,
   ): ValorRestaItemDto => {
+    // El XML sale en el orden de las claves y SIFEN valida ese orden
+    // (dDescItem, dPorcDesIt, dDescGloItem, dAntPreUniIt, dAntGloPreUniIt,
+    // dTotOpeItem): dPorcDesIt debe crearse antes que dDescGloItem.
     const result = {
       dDescItem: 0,
-      dDescGloItem: 0,
-      dAntPreUniIt: 0,
-      dAntGloPreUniIt: 0,
     } as ValorRestaItemDto;
 
     if (datos.descuento && datos.descuento > 0) {
@@ -97,6 +97,10 @@ export class DetalleDocumento {
           parseFloat(String(datos.precioUnitario)),
       );
     }
+
+    result.dDescGloItem = 0;
+    result.dAntPreUniIt = 0;
+    result.dAntGloPreUniIt = 0;
 
     if (datos.descuentoGlobal && datos.descuentoGlobal > 0) {
       const cantidad = parseFloat(String(datos.cantidad));
