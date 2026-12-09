@@ -1,6 +1,6 @@
 {
   "name": "consultame-sdk",
-  "version": "1.2.8",
+  "version": "1.3.0",
   "description": "SDK oficial de Consultame para integración con servicios de facturación electrónica",
   "type": "commonjs",
   "main": "./dist/index.js",
