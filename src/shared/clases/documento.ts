@@ -1008,9 +1008,20 @@ export class Documento {
 
         // La moneda del pago es la real de la forma de pago (PYG, USD, ...):
         // 0 decimales en PYG, 2 en el resto.
-        moneda = monedas.find(
+        if (!currentFormaPago.idMoneda) {
+          throw new Error(
+            `formasPagos[${i}]: idMoneda es obligatorio (ej. "PYG", "USD")`,
+          );
+        }
+        const monedaPago = monedas.find(
           (item) => item.codigo === currentFormaPago.idMoneda,
-        )!.descripcion;
+        );
+        if (!monedaPago) {
+          throw new Error(
+            `formasPagos[${i}]: idMoneda "${currentFormaPago.idMoneda}" no existe en el catálogo de monedas`,
+          );
+        }
+        moneda = monedaPago.descripcion;
         pago["dMonTiPag"] = this.formatedNumero(
           currentFormaPago.idMoneda,
           parseFloat(currentFormaPago.monto as string),

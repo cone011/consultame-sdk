@@ -657,6 +657,8 @@ const { xml, cdc } = sifen.generateDocument({
   etc.) no existe en el diccionario correspondiente.
 - `Error` descriptivo si `idMoneda` ≠ `PYG` y falta `condicionTipoCambio` (1 o 2), o falta `cambio`
   (> 0) global (`condicionTipoCambio = 1`) o por ítem (`condicionTipoCambio = 2`).
+- `Error` descriptivo si una forma de pago (`formasPagos[i]`, contado) no informa `idMoneda` o
+  si el código no existe en el catálogo de monedas.
 
 ```ts
 try {
