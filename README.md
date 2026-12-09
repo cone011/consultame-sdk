@@ -1,4 +1,4 @@
-# consultame-sdk
+# consultame-doc
 
 Librería en **TypeScript** para generar los mensajes XML (SOAP) e insumos criptográficos
 que se necesitan para interactuar con **SIFEN** (Sistema Integrado de Facturación Electrónica
@@ -43,9 +43,9 @@ Con esa salida, la aplicación consumidora envía los mensajes por su cuenta.
 ## Instalación
 
 ```bash
-pnpm add consultame-sdk
+pnpm add consultame-doc
 # o
-npm install consultame-sdk
+npm install consultame-doc
 ```
 
 Dependencias en tiempo de ejecución:
@@ -60,10 +60,10 @@ La librería se publica en formato dual **CommonJS + ESM** con tipos incluidos:
 
 ```ts
 // ESM
-import { SifenService } from "consultame-sdk";
+import { SifenService } from "consultame-doc";
 
 // CommonJS
-const { SifenService } = require("consultame-sdk");
+const { SifenService } = require("consultame-doc");
 ```
 
 ---
@@ -74,7 +74,7 @@ Todo el punto de entrada público es la clase **`SifenService`**. Se instancia s
 argumentos y ya arma internamente sus casos de uso y dependencias.
 
 ```ts
-import { SifenService } from "consultame-sdk";
+import { SifenService } from "consultame-doc";
 
 const sifen = new SifenService();
 
@@ -1236,7 +1236,7 @@ modo que el dominio depende de la **abstracción**, no de la implementación.
 ## Estructura de carpetas
 
 ```
-consultame-sdk/
+consultame-doc/
 ├── src/
 │   ├── index.ts                          # Punto de entrada público → exporta SifenService
 │   │

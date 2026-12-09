@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project overview
 
-`consultame-sdk` is a TypeScript library that builds the SOAP/XML envelopes and cryptographic
+`consultame-doc` is a TypeScript library that builds the SOAP/XML envelopes and cryptographic
 inputs needed to integrate with **SIFEN** (Sistema Integrado de Facturación Electrónica Nacional
 de Paraguay). It does **not** perform HTTP requests to SIFEN — it builds XML (consult envelopes,
 the full Documento Electrónico, the nomination, cancel and invalidation events), extracts certs/keys from `.p12`/`.pfx`
