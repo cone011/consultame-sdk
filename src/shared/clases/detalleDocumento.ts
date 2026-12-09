@@ -56,6 +56,22 @@ export class DetalleDocumento {
         idTipoDocumento,
       );
 
+    if (
+      datos.idMoneda &&
+      datos.idMoneda !== "PYG" &&
+      datos.condicionTipoCambio == 2
+    ) {
+      // Tipo de cambio por ítem: valor del ítem en guaraníes (EA009)
+      if (!(Number(datos.cambio) > 0)) {
+        throw new Error(
+          `Ítem ${datos.codigo}: con condicionTipoCambio = 2 se requiere un cambio mayor a 0`,
+        );
+      }
+      result.gValorRestaItem.dTotOpeGs = parseFloat(
+        (result.gValorRestaItem.dTotOpeItem * Number(datos.cambio)).toFixed(0),
+      );
+    }
+
     return result;
   };
 

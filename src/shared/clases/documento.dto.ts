@@ -319,13 +319,14 @@ export interface ValorRestaItemDto {
   dAntPreUniIt?: number;
   dAntGloPreUniIt?: number;
   dTotOpeItem: number;
+  /** EA009: sólo con moneda ≠ PYG y tipo de cambio por ítem (condicionTipoCambio = 2) */
+  dTotOpeGs?: number;
 }
 
 export interface ValorItemDto {
   dPUniProSer: number;
   dTotBruOpeItem?: number;
   dTiCamIt?: number;
-  dTotOpeGs?: number;
   gValorRestaItem: ValorRestaItemDto;
 }
 

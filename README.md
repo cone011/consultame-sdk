@@ -541,6 +541,39 @@ obligatorios:
 | `5` / `6`           | Nota de Crédito/Débito  | `notaDebitoCredito`                                          |
 | `7`                 | Remisión                | `remision`                                                    |
 
+#### Moneda: guaraníes (`PYG`) y dólares (`USD`)
+
+`datosOperacion.idMoneda` define la moneda de la operación. En `PYG` todos los montos salen con
+0 decimales y se aplica el redondeo SEDECO (`dRedon`). En cualquier otra moneda (ej. `USD`) los
+montos salen con 2 decimales, no hay `dRedon` y SIFEN exige informar el tipo de cambio:
+
+| Campo (`datosOperacion`) | Descripción |
+| ------------------------- | ----------- |
+| `condicionTipoCambio`     | `1` = cambio global, `2` = cambio por ítem. **Obligatorio** si `idMoneda` ≠ `PYG`. |
+| `cambio`                  | Tipo de cambio global (cotización en Gs.). **Obligatorio** (> 0) con `condicionTipoCambio = 1`. |
+
+- **Cambio global (`1`)**: se emite `dTiCam` y `dTotalGs = round(dTotGralOpe × cambio)`.
+- **Cambio por ítem (`2`)**: cada ítem de `detalleFactura` lleva su propio `cambio` (se emite
+  `dTiCamIt` y `dTotOpeGs = round(dTotOpeItem × cambio)`), y `dTotalGs` es la suma de los `dTotOpeGs`.
+- Los ítems heredan `idMoneda`, `condicionTipoCambio` y `cambio` de `datosOperacion` si no los
+  informan; no hace falta repetirlos en cada ítem.
+- En `formasPagos` (contado), `cMoneTiPag`/`dDMoneTiPag` reflejan la moneda real de la forma de pago;
+  si es ≠ `PYG` y se informa `cambio`, se emite `dTiCamTiPag`. SIFEN exige `dTiCamTiPag` cuando la
+  moneda del pago no es guaraní, así que informe `cambio` en esas formas de pago.
+- Con moneda ≠ `PYG`, `dIVA5`, `dIVA10`, `dTotIVA` y las bases gravadas se redondean a 2 decimales.
+
+```ts
+datosOperacion: {
+  idTipoDocumento: 1,
+  idMoneda: "USD",
+  idTipoTransaccion: 1,
+  idTipoImpuesto: 1,
+  condicionTipoCambio: 1, // cambio global
+  cambio: 7300.5, // Gs. por 1 USD
+},
+// formasPagos: [{ idFormaPago: 1, idMoneda: "USD", monto: 166.63, cambio: 7300.5 }]
+```
+
 Todos los códigos (`idDepartamento`, `idDistrito`, `idCiudad`, `idPais`, `idUnidadMedida`,
 `idTipoContribuyente`, `idIva`, `idFormaPago`, etc.) deben existir en los catálogos de
 [`src/shared/utils/dictionary.utils.ts`](src/shared/utils/dictionary.utils.ts); un código
@@ -622,6 +655,8 @@ const { xml, cdc } = sifen.generateDocument({
   para el `idTipoDocumento` indicado (ej. `condicion` en una Factura).
 - Error implícito de `.find(...)!` si algún código (`idDepartamento`, `idIva`, `idUnidadMedida`,
   etc.) no existe en el diccionario correspondiente.
+- `Error` descriptivo si `idMoneda` ≠ `PYG` y falta `condicionTipoCambio` (1 o 2), o falta `cambio`
+  (> 0) global (`condicionTipoCambio = 1`) o por ítem (`condicionTipoCambio = 2`).
 
 ```ts
 try {

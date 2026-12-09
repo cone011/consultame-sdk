@@ -156,6 +156,15 @@ Técnico. It's invoked via `SifenService.generateDocument()` →
   `src/shared/utils/dictionary.utils.ts` and are matched with `.find(item => item.codigo === x)!`
   — a missing code throws (non-null assertion), so any new codigo passed in must exist in the
   corresponding dictionary array.
+- Multi-currency (PYG / USD): `generateTotaleDocumentoElectronico` receives `idMoneda`,
+  `condicionTipoCambio` and `cambio` from `datosOperacion` (positional args after `descuentoGlobal`/`comsion`).
+  PYG keeps the original behaviour (0 decimals, `redondeoSedeco`, unrounded `dIVA5`/`dIVA10`); any other
+  currency rounds subtotals, `dIVA5`/`dIVA10`, bases and `dTotIVA` to 2 decimals, has `dRedon = 0`, and emits
+  `dTotalGs` (global: `dTotGralOpe * cambio`; per item, `condicionTipoCambio = 2`: sum of each item's
+  `gValorRestaItem.dTotOpeGs`, computed in `DetalleDocumento`). It throws if `condicionTipoCambio` is not 1/2
+  or the needed `cambio` is missing. Items inherit `idMoneda`/`moneda`/`condicionTipoCambio`/`cambio` from
+  `datosOperacion` in `generateDatosDetalleDocumento` when they don't set them. `gPaConEIni` uses the payment's
+  real currency (`cMoneTiPag`) and emits `dTiCamTiPag` when it isn't PYG.
 - DTOs for this feature are in `src/shared/clases/documento.dto.ts`, separate from the
   `sifen/applications/dtos` barrel used by the older consult/QR operations.
 

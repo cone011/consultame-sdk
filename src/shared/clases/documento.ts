@@ -165,6 +165,11 @@ export class Documento {
         datosOperacion.idTipoDocumento,
         datosOperacion.idTipoTransaccion,
         datosOperacion.idTipoImpuesto,
+        {
+          idMoneda: datosOperacion.idMoneda,
+          condicionTipoCambio: datosOperacion.condicionTipoCambio,
+          cambio: datosOperacion.cambio,
+        },
       );
 
       if (
@@ -182,6 +187,11 @@ export class Documento {
             items,
             datosOperacion.idTipoImpuesto,
             datosOperacion.idTipoDocumento,
+            0,
+            datosOperacion.idMoneda,
+            0,
+            datosOperacion.condicionTipoCambio,
+            datosOperacion.cambio,
           );
       }
 
@@ -996,22 +1006,17 @@ export class Documento {
           dDesTiPag: formaPago,
         };
 
-        if (currentFormaPago.idMoneda !== "PYG") {
-          pago["dMonTiPag"] = parseFloat(
-            currentFormaPago.monto as string,
-          ).toFixed(4);
-          pago["cMoneTiPag"] = "PYG";
-          pago["dDMoneTiPag"] = "Guarani";
-        } else {
-          moneda = monedas.find(
-            (item) => item.codigo === currentFormaPago.idMoneda,
-          )!.descripcion;
-          pago["dMonTiPag"] = parseFloat(
-            currentFormaPago.monto as string,
-          ).toFixed(0);
-          pago["cMoneTiPag"] = currentFormaPago.idMoneda;
-          pago["dDMoneTiPag"] = moneda;
-        }
+        // La moneda del pago es la real de la forma de pago (PYG, USD, ...):
+        // 0 decimales en PYG, 2 en el resto.
+        moneda = monedas.find(
+          (item) => item.codigo === currentFormaPago.idMoneda,
+        )!.descripcion;
+        pago["dMonTiPag"] = this.formatedNumero(
+          currentFormaPago.idMoneda,
+          parseFloat(currentFormaPago.monto as string),
+        );
+        pago["cMoneTiPag"] = currentFormaPago.idMoneda;
+        pago["dDMoneTiPag"] = moneda;
 
         if (currentFormaPago.idFormaPago === 99) {
           pago["dDesTiPag"] = currentFormaPago.tipoDescripcion;
@@ -1178,6 +1183,10 @@ export class Documento {
     idTipoDocumento: number,
     idTipoTransaccion: number | undefined,
     idTipoImpuesto: number,
+    operacion?: Pick<
+      DatosOperacionDto,
+      "idMoneda" | "condicionTipoCambio" | "cambio"
+    >,
   ): void => {
     const documento: DetalleDocumentoXmlItemDto[] = [];
     let currentDetalle: DetalleFacturaItemDto;
@@ -1191,7 +1200,17 @@ export class Documento {
 
     if (detallesDocumento && detallesDocumento.length > 0) {
       for (let i = 0; i < detallesDocumento.length; i++) {
-        currentDetalle = detallesDocumento[i];
+        // Cada ítem hereda moneda y tipo de cambio de la operación cuando no los trae
+        const detalleOriginal = detallesDocumento[i];
+        currentDetalle = {
+          ...detalleOriginal,
+          idMoneda: detalleOriginal.idMoneda ?? operacion?.idMoneda,
+          moneda: detalleOriginal.moneda ?? operacion?.idMoneda,
+          condicionTipoCambio:
+            detalleOriginal.condicionTipoCambio ??
+            operacion?.condicionTipoCambio,
+          cambio: detalleOriginal.cambio ?? operacion?.cambio,
+        };
 
         currentItem = {
           dCodInt: currentDetalle.codigo,
@@ -1335,6 +1354,23 @@ export class Documento {
     if (!detalles || detalles.length === 0) {
       return "Error";
     }
+
+    const esPyg = idMoneda === "PYG";
+
+    if (!esPyg) {
+      // Moneda extranjera: SIFEN exige dCondTiCam (D018) y dTotalGs (F023)
+      if (condicionTipoCambio !== 1 && condicionTipoCambio !== 2) {
+        throw new Error(
+          `Moneda ${idMoneda}: condicionTipoCambio debe ser 1 (global) o 2 (por ítem)`,
+        );
+      }
+      if (condicionTipoCambio === 1 && !(cambio > 0)) {
+        throw new Error(
+          `Moneda ${idMoneda}: con condicionTipoCambio = 1 se requiere un cambio mayor a 0`,
+        );
+      }
+    }
+
     let agregarDSub = false;
     let currentItem: DetalleDocumentoXmlItemDto;
 
@@ -1406,7 +1442,21 @@ export class Documento {
 
       dAnticipo = dTotAntItem + dTotAnt;
       // eslint-disable-next-line @typescript-eslint/no-unused-vars
-      dTotOpeGs += currentItem.gValorItem!.dTotOpeGs || 0; //Suma del monto total en Gs.
+      // Suma del monto total en Gs. (solo con tipo de cambio por ítem)
+      dTotOpeGs += currentItem.gValorItem!.gValorRestaItem.dTotOpeGs || 0;
+    }
+
+    if (!esPyg) {
+      // Moneda con decimales: redondea los acumulados a 2 decimales antes de
+      // derivar el resto, así subtotales, bases e IVA cuadran entre sí.
+      dSubExe = this.formatedNumero(idMoneda, dSubExe);
+      dSubExo = this.formatedNumero(idMoneda, dSubExo);
+      dSub5 = this.formatedNumero(idMoneda, dSub5);
+      dSub10 = this.formatedNumero(idMoneda, dSub10);
+      dIVA5 = this.formatedNumero(idMoneda, dIVA5);
+      dIVA10 = this.formatedNumero(idMoneda, dIVA10);
+      dBaseGrav5 = this.formatedNumero(idMoneda, dBaseGrav5);
+      dBaseGrav10 = this.formatedNumero(idMoneda, dBaseGrav10);
     }
 
     dTotDescGlotem = descuentoGlobal || 0;
@@ -1545,12 +1595,14 @@ export class Documento {
         dLiqTotIVA10 > 0 ||
         comisionLiquid > 0
       ) {
-        const totalIva = Math.round(
-          dIVA5 + dIVA10 - dLiqTotIVA5 - dLiqTotIVA10 + comisionLiquid,
-        );
+        const totalIva =
+          dIVA5 + dIVA10 - dLiqTotIVA5 - dLiqTotIVA10 + comisionLiquid;
 
-        //Redondeo
-        resultIva["dTotIVA"] = this.formatedNumero(idMoneda, totalIva);
+        //Redondeo: entero en PYG, 2 decimales en el resto
+        resultIva["dTotIVA"] = this.formatedNumero(
+          idMoneda,
+          esPyg ? Math.round(totalIva) : totalIva,
+        );
       } else {
         resultIva["dTotIVA"] = 0;
       }
@@ -1590,7 +1642,8 @@ export class Documento {
         //Por el Global
         resultIva["dTotalGs"] = parseFloat((dTotGralOpe * cambio).toFixed(0));
       } else {
-        resultIva["dTotalGs"] = parseFloat((dTotGralOpe * cambio).toFixed(0));
+        //Por ítem: suma de dTotOpeGs de cada ítem (EA009)
+        resultIva["dTotalGs"] = parseFloat(dTotOpeGs.toFixed(0));
       }
     }
 
